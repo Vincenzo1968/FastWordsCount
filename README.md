@@ -10,7 +10,7 @@ A fast, lightweight command-line utility written in C for counting characters, l
 
 ## Prerequisites
 
-* **myoptParser**: Required for command-line argument parsing ([Vincenzo1968/myoptParser](https://github.com)).
+* **myoptParser**: Required for command-line argument parsing ([Vincenzo1968/myoptParser](https://github.com/Vincenzo1968/myoptParser)).
 * **PCRE2** *(optional)*: Required only to build the `words_pcre2` baseline (`libpcre2-dev` on Ubuntu/Debian).
 * **GNU Autotools**: `autoconf`, `automake`, and a C99-compatible compiler (`gcc`).
 
@@ -45,7 +45,7 @@ tests/bench_wc.sh
 ## How to use
 
 ```bash
-./words myfile.txt
+src/words myfile.txt
 ```
 ### Example output
 
@@ -66,7 +66,7 @@ one of the longest words: "sottolineatura".
 ## Valgrind test
 
 ```bash
-$ testd/test_valgrind.sh 
+$ tests/test_valgrind.sh 
 Enter directory with .txt samples (or press Enter to use repository files): /home/vincenzo/AAA_DATI_21042026
 ==================================================================
  VALGRIND MEMORY TEST SUITE FOR /usr/local/bin/words
