@@ -300,6 +300,29 @@ int main(int argc, char* argv[])
 	myopt_Parser_t parser;
 	int32_t idGroup, idHelp, idVer, idBlock;
 	int x;
+	
+	/* Fast-path: singolo file senza opzioni (evita overhead di init parser) */
+	/* Fast-path: singolo file senza opzioni (evita overhead di init parser) */
+	if ( argc == 2 && argv[1][0] != '-' )
+	{
+		InitFindRec(&myFindRec);
+		c_start = clock();
+		doCount(argv[1], &myFindRec, blockSize);
+		c_end = clock();
+
+		TimeTaken = (double)(c_end - c_start) / CLOCKS_PER_SEC;
+
+		printf("Time taken -> %5.5f seconds\n\n\n", TimeTaken);
+		printf("BLOCK_SIZE = %zu\n\n", blockSize);
+		printf("characters   : %llu\n", (unsigned long long)myFindRec.countChars);
+		printf("rows         : %llu\n", (unsigned long long)myFindRec.countRows);
+		printf("longest row  : %llu\n", (unsigned long long)(myFindRec.maxRowLenght > 0 ? myFindRec.maxRowLenght - 1 : 0));
+		printf("words        : %llu\n\n", (unsigned long long)myFindRec.countWords);
+		printf("longest word is long %llu characters\n\n", (unsigned long long)myFindRec.maxWordLenght);
+		printf("one of the longest words: \"%s\".\n\n", myFindRec.szLongerWord);
+
+		return 0;
+	}
 
 	parser = myopt_InitParser();
 	if ( !parser )

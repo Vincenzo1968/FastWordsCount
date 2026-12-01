@@ -102,14 +102,14 @@ Analyzing 79 files (words(BS:32768) vs words_pcre2)...
 ====================================================================================
 Mode                       |  find (wc -w) |   words(BS:32768) |     words_pcre2
 ---------------------------+---------------+-------------------+-----------------
-Sequential (1 proc/file)   |      84,14 ms |          71,75 ms |       102,89 ms
-Batch (-exec ... +)        |      15,62 ms |      N/A (1 file) |    N/A (1 file)
-Parallel (4 cores)         |      37,58 ms |          30,78 ms |        31,99 ms
+Sequential (1 proc/file)   |      83,72 ms |          77,42 ms |        95,34 ms
+Batch (-exec ... +)        |      16,98 ms |          10,98 ms |    N/A (1 file)
+Parallel (4 cores)         |      33,92 ms |          31,37 ms |        31,87 ms
 ====================================================================================
 
 WORD COUNT SUMMARY:
  - Total words counted by find (wc -w) : 232929
- - Total words counted by words(BS:32768) : 254500
+ - Total words counted by words(BS:32768) : 257442
  - Total words counted by words_pcre2  : 258722
 ```
 

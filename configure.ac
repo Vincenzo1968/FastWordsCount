@@ -2,6 +2,8 @@ AC_PREREQ([2.69])
 AC_INIT([FastWordsCount], [1.0.0], [vincenzolocicero68@gmail.com])
 AM_INIT_AUTOMAKE([-Wall -Werror foreign])
 
+
+: ${CFLAGS="-O3"}
 AC_PROG_CC
 
 # Aggiunge /usr/local ai percorsi di ricerca standard su Linux

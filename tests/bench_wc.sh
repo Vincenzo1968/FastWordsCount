@@ -61,6 +61,7 @@ T_WORDS_SEQ=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.txt
 
 # 2. Batch mode (grouped arguments)
 T_FIND_BATCH=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.txt\" -exec wc -w {} +")
+T_WORDS_BATCH=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.txt\" -exec \"$PROG\" {} +")
 
 # 3. Parallel mode (all CPU cores via xargs)
 T_FIND_PAR=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.txt\" -print0 | xargs -0 -n 1 -P \"$(nproc)\" wc -w")
@@ -80,7 +81,7 @@ echo "======================================================================"
 printf "%-30s | %13s | %19s\n" "Mode" "find (wc -w)" "$COL_WORDS"
 echo "-------------------------------+---------------+---------------------"
 printf "%-30s | %10s ms | %16s ms\n" "Sequential (1 proc/file)" "$T_FIND_SEQ" "$T_WORDS_SEQ"
-printf "%-30s | %10s ms | %19s\n" "Batch (-exec ... +)" "$T_FIND_BATCH" "N/A (1 file)"
+printf "%-30s | %10s ms | %16s ms\n" "Batch (-exec ... +)" "$T_FIND_BATCH" "$T_WORDS_BATCH"
 printf "%-30s | %10s ms | %16s ms\n" "Parallel ($(nproc) cores)" "$T_FIND_PAR" "$T_WORDS_PAR"
 echo "======================================================================"
 echo ""
