@@ -29,7 +29,7 @@
 #include <stdint.h>
 #include <time.h>
 
-#include <myoptParser.h>
+#include <vlcoptParser.h>
 
 
 //#define BLOCK_SIZE 4096
@@ -289,7 +289,7 @@ void showMessage(void)
    printf("along with this program.  If not, see <http://www.gnu.org/licenses/>.\n");
 }
 
-// gcc -Wall -W -std=c99 -O3 -funroll-loops -I/usr/local/include -L/usr/local/lib words.c -o words -lmyoptParser
+// gcc -Wall -W -std=c99 -O3 -funroll-loops -I/usr/local/include -L/usr/local/lib words.c -o words -lvlcOptionParser
 
 int main(int argc, char* argv[])
 {
@@ -297,7 +297,7 @@ int main(int argc, char* argv[])
 	clock_t c_start, c_end;
 	double TimeTaken;
 	size_t blockSize = BLOCK_SIZE;
-	myopt_Parser_t parser;
+	vlcopt_Parser_t parser;
 	int32_t idGroup, idHelp, idVer, idBlock;
 	int x;
 	
@@ -324,54 +324,54 @@ int main(int argc, char* argv[])
 		return 0;
 	}
 
-	parser = myopt_InitParser();
+	parser = vlcopt_InitParser();
 	if ( !parser )
 		return -1;
 
-	idGroup = myopt_AddGroup(parser, "Options", false, false);
+	idGroup = vlcopt_AddGroup(parser, "Options", false, false);
 	
-	idHelp  = myopt_AddOption(parser, idGroup, 'h', "help", "Print this message and exit", false, MOB_OVERRIDE, 0, 0, "");
+	idHelp  = vlcopt_AddOption(parser, idGroup, 'h', "help", "Print this message and exit", false, MOB_OVERRIDE, 0, 0, "");
 	
-	idVer   = myopt_AddOption(parser, idGroup, 'v', "version", "Print version and license", false, MOB_OVERRIDE, 0, 0, "");
+	idVer   = vlcopt_AddOption(parser, idGroup, 'v', "version", "Print version and license", false, MOB_OVERRIDE, 0, 0, "");
 	
-	idBlock = myopt_AddOption(parser, idGroup, 'b', "block-size", "Buffer size in bytes (default: 32768)", false, MOB_OVERRIDE, 1, 1, "int");
+	idBlock = vlcopt_AddOption(parser, idGroup, 'b', "block-size", "Buffer size in bytes (default: 32768)", false, MOB_OVERRIDE, 1, 1, "int");
 
-	myopt_SetPositionalArgsParams(parser, "FILES", 1, OR_MORE, "string");
-	//myopt_SetPositionalArgsParams(parser, "FILES", 0, OR_MORE, "string");
+	vlcopt_SetPositionalArgsParams(parser, "FILES", 1, OR_MORE, "string");
+	//vlcopt_SetPositionalArgsParams(parser, "FILES", 0, OR_MORE, "string");
 
-	bool bParse = myopt_ParseArray(parser, argc, argv);
+	bool bParse = vlcopt_ParseArray(parser, argc, argv);
 	
-	idHelp = myopt_LookupLong(parser, "help");
+	idHelp = vlcopt_LookupLong(parser, "help");
 	if ( idHelp >= 0 && parser->arrayOptArgs[idHelp].countOccurrences > 0 )
 	{
 		printf("%s", parser->strUsage);
-		myopt_FreeParser(parser);
+		vlcopt_FreeParser(parser);
 		return 0;
 	}
 
-	idVer = myopt_LookupLong(parser, "version");
+	idVer = vlcopt_LookupLong(parser, "version");
 	if ( idVer >= 0 && parser->arrayOptArgs[idVer].countOccurrences > 0 )
 	{
 		showMessage();
-		myopt_FreeParser(parser);
+		vlcopt_FreeParser(parser);
 		return 0;
 	}
 
 	if ( !bParse )
 	{
 		printf("%s%s", parser->strUsage, parser->strErrors);
-		myopt_FreeParser(parser);
+		vlcopt_FreeParser(parser);
 		return -1;
 	}
 
 	if ( parser->countPosArgs < 1 )
 	{
 		printf("%sError: at least one input file must be specified.\n", parser->strUsage);
-		myopt_FreeParser(parser);
+		vlcopt_FreeParser(parser);
 		return -1;
 	}
 
-	idBlock = myopt_LookupLong(parser, "block-size");
+	idBlock = vlcopt_LookupLong(parser, "block-size");
 	if ( idBlock >= 0 && parser->arrayOptArgs[idBlock].countOccurrences > 0 )
 	{
 		if ( parser->arrayOptArgs[idBlock].arrayArgs->intValue > 0 )
@@ -406,7 +406,7 @@ int main(int argc, char* argv[])
 	}
 	
     // Gestione di help, versione, errori di parsing, blocco opzionale e ciclo sui file posizionali con rilascio del parser
-    myopt_FreeParser(parser);
+    vlcopt_FreeParser(parser);
     
     return 0;
 }

@@ -10,12 +10,12 @@ AC_PROG_CC
 CPPFLAGS="$CPPFLAGS -I/usr/local/include"
 LDFLAGS="$LDFLAGS -L/usr/local/lib"
 
-# Verifica obbligatoria di myoptParser
-AC_CHECK_HEADERS([myoptParser.h], [], [
-    AC_MSG_ERROR([myoptParser.h not found! Please install myoptParser first.])
+# Verifica obbligatoria di vlcOptionParser
+AC_CHECK_HEADERS([vlcoptParser.h], [], [
+    AC_MSG_ERROR([vlcoptParser.h not found! Please install vlcOptionParser first.])
 ])
-AC_CHECK_LIB([myoptParser], [myopt_InitParser], [], [
-    AC_MSG_ERROR([libmyoptParser not found! Please install myoptParser first.])
+AC_CHECK_LIB([vlcOptionParser], [vlcopt_InitParser], [], [
+    AC_MSG_ERROR([libmyoptParser not found! Please install vlcOptionParser first.])
 ])
 
 # Verifica opzionale di PCRE2 (per compilare words_pcre2 se disponibile)

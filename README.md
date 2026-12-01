@@ -10,7 +10,7 @@ A fast, lightweight command-line utility written in C for counting characters, l
 
 ## Prerequisites
 
-* **myoptParser**: Required for command-line argument parsing ([Vincenzo1968/myoptParser](https://github.com/Vincenzo1968/myoptParser)).
+* **vlcOptionParser**: Required for command-line argument parsing ([Vincenzo1968/vlcOptionParser](https://github.com/Vincenzo1968/vlcOptionParser)).
 * **PCRE2** *(optional)*: Required only to build the `words_pcre2` baseline (`libpcre2-dev` on Ubuntu/Debian).
 * **GNU Autotools**: `autoconf`, `automake`, and a C99-compatible compiler (`gcc`).
 
@@ -30,7 +30,7 @@ This builds `src/words` (and `src/words_pcre2` if `libpcre2-8` is detected on yo
 ### Manual compilation
 
 ```bash
-gcc -Wall -W -std=c99 -O3 -funroll-loops -I/usr/local/include -L/usr/local/lib src/words.c -o words -lmyoptParser
+gcc -Wall -W -std=c99 -O3 -funroll-loops -I/usr/local/include -L/usr/local/lib src/words.c -o words -lvlcOptionParser
 ```
 
 ## Benchmarking
