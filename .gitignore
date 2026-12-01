@@ -38,3 +38,5 @@ stamp-h1
 *.swp
 *.swo
 .DS_Store
+
+test-driver
