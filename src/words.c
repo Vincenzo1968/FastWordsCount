@@ -56,6 +56,7 @@ int  isValidSeparatorChar(int c);
 int isValidWordChar(int c);
 void PrintHelp(const char *szProg);
 void ExtractFileName(const char *szPathName, char *szFileName);
+void PrintReport(const char *fileName, const FindRec *rec, size_t blockSize, double timeTaken, int showHeader);
 
 /*---------------------------------------------------------------------------------------------------------------------*/
 
@@ -289,6 +290,21 @@ void showMessage(void)
    printf("along with this program.  If not, see <http://www.gnu.org/licenses/>.\n");
 }
 
+void PrintReport(const char *fileName, const FindRec *rec, size_t blockSize, double timeTaken, int showHeader)
+{
+	if ( showHeader && fileName != NULL )
+		printf("=== File: %s ===\n", fileName);
+
+	printf("Time taken -> %5.5f seconds\n\n\n", timeTaken);
+	printf("BLOCK_SIZE = %zu\n\n", blockSize);
+	printf("characters   : %llu\n", (unsigned long long)rec->countChars);
+	printf("rows         : %llu\n", (unsigned long long)rec->countRows);
+	printf("longest row  : %llu\n", (unsigned long long)(rec->maxRowLenght > 0 ? rec->maxRowLenght - 1 : 0));
+	printf("words        : %llu\n\n", (unsigned long long)rec->countWords);
+	printf("longest word is long %llu characters\n\n", (unsigned long long)rec->maxWordLenght);
+	printf("one of the longest words: \"%s\".\n\n", rec->szLongerWord);
+}
+
 // gcc -Wall -W -std=c99 -O3 -funroll-loops -I/usr/local/include -L/usr/local/lib words.c -o words -lvlcOptionParser
 
 int main(int argc, char* argv[])
@@ -301,8 +317,7 @@ int main(int argc, char* argv[])
 	int32_t idGroup, idHelp, idVer, idBlock;
 	int x;
 	
-	/* Fast-path: singolo file senza opzioni (evita overhead di init parser) */
-	/* Fast-path: singolo file senza opzioni (evita overhead di init parser) */
+	// Fast-path: singolo file senza opzioni (evita overhead di init parser)
 	if ( argc == 2 && argv[1][0] != '-' )
 	{
 		InitFindRec(&myFindRec);
@@ -312,14 +327,7 @@ int main(int argc, char* argv[])
 
 		TimeTaken = (double)(c_end - c_start) / CLOCKS_PER_SEC;
 
-		printf("Time taken -> %5.5f seconds\n\n\n", TimeTaken);
-		printf("BLOCK_SIZE = %zu\n\n", blockSize);
-		printf("characters   : %llu\n", (unsigned long long)myFindRec.countChars);
-		printf("rows         : %llu\n", (unsigned long long)myFindRec.countRows);
-		printf("longest row  : %llu\n", (unsigned long long)(myFindRec.maxRowLenght > 0 ? myFindRec.maxRowLenght - 1 : 0));
-		printf("words        : %llu\n\n", (unsigned long long)myFindRec.countWords);
-		printf("longest word is long %llu characters\n\n", (unsigned long long)myFindRec.maxWordLenght);
-		printf("one of the longest words: \"%s\".\n\n", myFindRec.szLongerWord);
+		PrintReport(NULL, &myFindRec, blockSize, TimeTaken, 0);
 
 		return 0;
 	}
@@ -378,12 +386,6 @@ int main(int argc, char* argv[])
 			blockSize = (size_t)parser->arrayOptArgs[idBlock].arrayArgs->intValue;
 	}
 	
-	if ( idBlock >= 0 && parser->arrayOptArgs[idBlock].countOccurrences > 0 )
-	{
-		if ( parser->arrayOptArgs[idBlock].arrayArgs[0].intValue > 0 )
-			blockSize = (size_t)parser->arrayOptArgs[idBlock].arrayArgs[0].intValue;
-	}
-	
 	for ( x = 0; x < parser->countPosArgs; x++ )
 	{
 		const char *fileName = parser->arrayPosArgs[x].strValue;
@@ -392,17 +394,8 @@ int main(int argc, char* argv[])
 		doCount(fileName, &myFindRec, blockSize);
 		c_end = clock();
 		TimeTaken = (double)(c_end - c_start) / CLOCKS_PER_SEC;
-
-		if ( parser->countPosArgs > 1 )
-			printf("=== File: %s ===\n", fileName);
-		printf("Time taken -> %5.5f seconds\n\n\n", TimeTaken);
-		printf("BLOCK_SIZE = %zu\n\n", blockSize);
-		printf("characters   : %llu\n", (unsigned long long)myFindRec.countChars);
-		printf("rows         : %llu\n", (unsigned long long)myFindRec.countRows);
-		printf("longest row  : %llu\n", (unsigned long long)(myFindRec.maxRowLenght > 0 ? myFindRec.maxRowLenght - 1 : 0));
-		printf("words        : %llu\n\n", (unsigned long long)myFindRec.countWords);
-		printf("longest word is long %llu characters\n\n", (unsigned long long)myFindRec.maxWordLenght);
-		printf("one of the longest words: \"%s\".\n\n", myFindRec.szLongerWord);
+		
+		PrintReport(fileName, &myFindRec, blockSize, TimeTaken, parser->countPosArgs > 1);
 	}
 	
     // Gestione di help, versione, errori di parsing, blocco opzionale e ciclo sui file posizionali con rilascio del parser
