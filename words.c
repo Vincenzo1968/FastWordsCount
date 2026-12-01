@@ -1,5 +1,5 @@
 /*
-   Copyright (C) 2013 Vincenzo Lo Cicero
+   Copyright (C) 2013-2026 Vincenzo Lo Cicero
 
    Author: Vincenzo Lo Cicero.
    e-mail: vincenzo.locicero@live.it
@@ -17,11 +17,6 @@
    You should have received a copy of the GNU General Public License
    along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
-
-/* gcc -Wall -W -std=c99 -O3 -funroll-loops words.c -o words */
-/* gcc -Wall -W -std=c99 -O3 -funroll-loops -static words.c -o words */
-/* gcc -Wall -W -std=c99 -O0 g -funroll-loops words.c -o words */
-
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -251,6 +246,10 @@ void showMessage()
    printf("You should have received a copy of the GNU General Public License\n");
    printf("along with this program.  If not, see <http://www.gnu.org/licenses/>.\n");	
 }
+
+// gcc -Wall -W -std=c99 -O3 -funroll-loops words.c -o words 
+// gcc -Wall -W -std=c99 -O3 -funroll-loops -static words.c -o words 
+// gcc -Wall -W -std=c99 -O0 g -funroll-loops words.c -o words 
 
 int main(int argc, char* argv[])
 {

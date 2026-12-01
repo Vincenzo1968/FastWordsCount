@@ -85,6 +85,38 @@ $ ./test_valgrind.sh
 ==================================================================
 ```
 
+## PCRE2 Baseline Benchmark
+
+The repository also includes `words_pcre2.c` and `bench_wc_pcre2.sh` as a reference baseline using the **PCRE2** library (with JIT compilation enabled) and `mmap()`.
+
+### How to compile `words_pcre2`
+
+```bash
+gcc -Wall -W -std=c99 -O3 words_pcre2.c -o words_pcre2 -lpcre2-8
+```
+
+### Benchmark output
+
+```text
+\$ ./bench_wc_pcre2.sh 
+Analyzing 79 files (words(BS:32768) vs words_pcre2)...
+
+====================================================================================
+ WORD COUNT EXECUTION TIME COMPARISON (79 .txt files)
+====================================================================================
+Mode                       |  find (wc -w) |   words(BS:32768) |     words_pcre2
+---------------------------+---------------+-------------------+-----------------
+Sequential (1 proc/file)   |      84,14 ms |          71,75 ms |       102,89 ms
+Batch (-exec ... +)        |      15,62 ms |      N/A (1 file) |    N/A (1 file)
+Parallel (4 cores)         |      37,58 ms |          30,78 ms |        31,99 ms
+====================================================================================
+
+WORD COUNT SUMMARY:
+ - Total words counted by find (wc -w) : 232929
+ - Total words counted by words(BS:32768) : 254500
+ - Total words counted by words_pcre2  : 258722
+```
+
 ## License
 
 This project is licensed under the GNU General Public License v3.0 - see the [COPYING](COPYING) file for details.

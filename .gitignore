@@ -1,6 +1,8 @@
 # Compiled binaries and object files
 words
 words.exe
+words_pcre2
+words_pcre2.exe
 *.o
 *.lo
 *.la
