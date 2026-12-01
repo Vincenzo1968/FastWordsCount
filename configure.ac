@@ -1,0 +1,25 @@
+AC_PREREQ([2.69])
+AC_INIT([FastWordsCount], [1.0.0], [vincenzolocicero68@gmail.com])
+AM_INIT_AUTOMAKE([-Wall -Werror foreign])
+
+AC_PROG_CC
+
+# Aggiunge /usr/local ai percorsi di ricerca standard su Linux
+CPPFLAGS="$CPPFLAGS -I/usr/local/include"
+LDFLAGS="$LDFLAGS -L/usr/local/lib"
+
+# Verifica obbligatoria di myoptParser
+AC_CHECK_HEADERS([myoptParser.h], [], [
+    AC_MSG_ERROR([myoptParser.h not found! Please install myoptParser first.])
+])
+AC_CHECK_LIB([myoptParser], [myopt_InitParser], [], [
+    AC_MSG_ERROR([libmyoptParser not found! Please install myoptParser first.])
+])
+
+# Verifica opzionale di PCRE2 (per compilare words_pcre2 se disponibile)
+AC_CHECK_LIB([pcre2-8], [pcre2_compile_8], [have_pcre2=yes], [have_pcre2=no])
+AM_CONDITIONAL([BUILD_PCRE2], [test "x$have_pcre2" = "xyes"])
+
+AC_CONFIG_HEADERS([config.h])
+AC_CONFIG_FILES([Makefile src/Makefile])
+AC_OUTPUT

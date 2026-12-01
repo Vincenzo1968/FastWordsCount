@@ -1,8 +1,9 @@
 #!/bin/bash
 
 TARGET_DIR="/home/vincenzo/AAA_DATI_21042026"
-PROG="./words"
-SRC="words.c"
+PROG="./src/words"
+SRC="src/words.c"
+
 
 if [ ! -x "$PROG" ]; then
     echo "Error: executable $PROG not found or not executable."

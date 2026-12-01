@@ -1,6 +1,6 @@
 #!/bin/bash
 
-PROG="./words"
+PROG="./src/words"
 TARGET_DIR="/home/vincenzo/AAA_DATI_21042026"
 SAMPLE_SMALL="$TARGET_DIR/regexprtrans_01.txt"
 SAMPLE_LARGE="$TARGET_DIR/mio.txt"

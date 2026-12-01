@@ -1,9 +1,9 @@
 #!/bin/bash
 
 TARGET_DIR="/home/vincenzo/AAA_DATI_21042026"
-PROG="./words"
-PROG_PCRE2="./words_pcre2"
-SRC="words.c"
+PROG="./src/words"
+PROG_PCRE2="./src/words_pcre2"
+SRC="src/words.c"
 
 if [ ! -x "$PROG" ] || [ ! -x "$PROG_PCRE2" ]; then
     echo "Error: executables $PROG or $PROG_PCRE2 not found."

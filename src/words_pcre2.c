@@ -2,7 +2,7 @@
    Copyright (C) 2013-2026 Vincenzo Lo Cicero
 
    Author: Vincenzo Lo Cicero.
-   e-mail: vincenzo.locicero@live.it
+   e-mail: vincenzolocicero68@gmail.com
 
    This program is free software: you can redistribute it and/or modify
    it under the terms of the GNU General Public License as published by
@@ -20,6 +20,10 @@
 
 #define PCRE2_CODE_UNIT_WIDTH 8
 #define _POSIX_C_SOURCE 200809L
+
+#ifdef HAVE_CONFIG_H
+#include <config.h>
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>

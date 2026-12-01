@@ -2,7 +2,7 @@
    Copyright (C) 2013-2026 Vincenzo Lo Cicero
 
    Author: Vincenzo Lo Cicero.
-   e-mail: vincenzo.locicero@live.it
+   e-mail: vincenzolocicero68@gmail.com
 
    This program is free software: you can redistribute it and/or modify
    it under the terms of the GNU General Public License as published by
@@ -18,6 +18,10 @@
    along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#ifdef HAVE_CONFIG_H
+#include <config.h>
+#endif
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,10 +29,15 @@
 #include <stdint.h>
 #include <time.h>
 
+#include <myoptParser.h>
+
+
 //#define BLOCK_SIZE 4096
 //#define BLOCK_SIZE 8192
 //#define BLOCK_SIZE 16384
 #define BLOCK_SIZE 32768
+
+#define MAX_WORD_BUF 1024
 
 typedef struct tagFindRec
 {
@@ -37,11 +46,12 @@ typedef struct tagFindRec
 	uint64_t maxRowLenght;
 	uint64_t countWords;
 	uint64_t maxWordLenght;	
-	char szLongerWord[984];	
+	char szLongerWord[MAX_WORD_BUF];	
 } FindRec;
 
+
 void InitFindRec(FindRec *myFindRec);
-void doCount(const char *szFileName, FindRec *myFindRec);
+void doCount(const char *szFileName, FindRec *myFindRec, size_t blockSize);
 int  isValidSeparatorChar(int c);
 int isValidWordChar(int c);
 void PrintHelp(const char *szProg);
@@ -59,7 +69,7 @@ void InitFindRec(FindRec *myFindRec)
 	myFindRec->szLongerWord[0] = '\0';
 }
 
-void doCount(const char *szFileName, FindRec *myFindRec)
+void doCount(const char *szFileName, FindRec *myFindRec, size_t blockSize)
 {
 	uint64_t x;
 	int myChar;
@@ -68,7 +78,8 @@ void doCount(const char *szFileName, FindRec *myFindRec)
 	uint64_t maxWordLenght;	
 	uint64_t blockLen;
 	FILE *fp;
-	char szWord[1024];
+	//char szWord[1024];
+	char szWord[MAX_WORD_BUF];
 	unsigned char *myBlock = NULL;
 	
 	szWord[0] = '\0';
@@ -80,7 +91,7 @@ void doCount(const char *szFileName, FindRec *myFindRec)
 		return;
 	}
 
-	myBlock = ( unsigned char *) malloc( sizeof( unsigned char) * BLOCK_SIZE);
+	myBlock = ( unsigned char *) malloc( sizeof( unsigned char) * blockSize);
 	if ( ! myBlock )
 	{
 		printf("insufficient memory.\n");
@@ -98,7 +109,7 @@ void doCount(const char *szFileName, FindRec *myFindRec)
 	myFindRec->countRows = 0;
 	myFindRec->maxWordLenght = 0;
 	myFindRec->maxRowLenght = 0;
-	while ( (blockLen = fread(myBlock, 1, BLOCK_SIZE, fp)) )
+	while ( (blockLen = fread(myBlock, 1, blockSize, fp)) )
 	{
 		myFindRec->countChars += blockLen;
 		
@@ -119,29 +130,30 @@ void doCount(const char *szFileName, FindRec *myFindRec)
 			if ( isValidWordChar(myBlock[index1]) )			
 			{
 				maxWordLenght++;
-				szWord[x++] = myBlock[index1];
+				if ( x < MAX_WORD_BUF - 1 )
+				{
+					szWord[x++] = myBlock[index1];
+				}
 			}			
 			else
 			{
-				myChar = szWord[0];
-				
-				if ( (x > 0)
-				     && (
-				      (
-				       (myChar >= 'A' && myChar <= 'Z') || (myChar >= 'a' && myChar <= 'z')
-				       || (myChar >= 128 && myChar <= 154) || (myChar >= 224 && myChar <= 237)
-				      )  
-				     )				     
-				   )
+				if ( x > 0 )
 				{
-					myFindRec->countWords++;
-					
-					szWord[x] = '\0';					
-					
-					if ( maxWordLenght > myFindRec->maxWordLenght )
+					myChar = (unsigned char)szWord[0];
+					if (
+					     (myChar >= 'A' && myChar <= 'Z') || (myChar >= 'a' && myChar <= 'z')
+					     || (myChar >= 128 && myChar <= 154) || (myChar >= 224 && myChar <= 237)
+					   )
 					{
-						myFindRec->maxWordLenght = maxWordLenght;				
-						strcpy(myFindRec->szLongerWord, szWord);
+						myFindRec->countWords++;
+						
+						szWord[x] = '\0';					
+						
+						if ( maxWordLenght > myFindRec->maxWordLenght )
+						{
+							myFindRec->maxWordLenght = maxWordLenght;				
+							strcpy(myFindRec->szLongerWord, szWord);
+						}
 					}
 				}				
 				x = 0;				
@@ -151,6 +163,27 @@ void doCount(const char *szFileName, FindRec *myFindRec)
 			index1++;
 		}
 		index1 = 0;
+	}
+	
+	// Gestione dell'eventuale ultima parola alla fine del file senza separatore finale
+	if ( x > 0 )
+	{
+		myChar = (unsigned char)szWord[0];
+		if (
+		     (myChar >= 'A' && myChar <= 'Z') || (myChar >= 'a' && myChar <= 'z')
+		     || (myChar >= 128 && myChar <= 154) || (myChar >= 224 && myChar <= 237)
+		   )
+		{
+			myFindRec->countWords++;
+			
+			szWord[x] = '\0';					
+			
+			if ( maxWordLenght > myFindRec->maxWordLenght )
+			{
+				myFindRec->maxWordLenght = maxWordLenght;				
+				strcpy(myFindRec->szLongerWord, szWord);
+			}
+		}
 	}
 
 	fclose(fp);
@@ -226,12 +259,21 @@ void ExtractFileName(const char *szPathName, char *szFileName)
 	szFileName[x] = '\0';
 }
 
-void showMessage()
+void showMessage(void)
 {
-   printf("Copyright (C) 2013 Vincenzo Lo Cicero\n");
+#ifdef PACKAGE_STRING
+   printf("%s\n", PACKAGE_STRING);
+#else
+   printf("FastWordsCount 1.0.0\n");
+#endif
 
+   printf("Copyright (C) 2013-2026 Vincenzo Lo Cicero\n");
    printf("\nAuthor: Vincenzo Lo Cicero.\n");
-   printf("e-mail: vincenzo.locicero@live.it\n");
+#ifdef PACKAGE_BUGREPORT
+   printf("e-mail: %s\n", PACKAGE_BUGREPORT);
+#else
+   printf("e-mail: vincenzolocicero68@gmail.com\n");
+#endif
 
    printf("\nThis program is free software: you can redistribute it and/or modify\n");
    printf("it under the terms of the GNU General Public License as published by\n");
@@ -244,13 +286,109 @@ void showMessage()
    printf("GNU General Public License for more details.\n");
 
    printf("You should have received a copy of the GNU General Public License\n");
-   printf("along with this program.  If not, see <http://www.gnu.org/licenses/>.\n");	
+   printf("along with this program.  If not, see <http://www.gnu.org/licenses/>.\n");
 }
 
-// gcc -Wall -W -std=c99 -O3 -funroll-loops words.c -o words 
-// gcc -Wall -W -std=c99 -O3 -funroll-loops -static words.c -o words 
-// gcc -Wall -W -std=c99 -O0 g -funroll-loops words.c -o words 
+// gcc -Wall -W -std=c99 -O3 -funroll-loops -I/usr/local/include -L/usr/local/lib words.c -o words -lmyoptParser
 
+int main(int argc, char* argv[])
+{
+	FindRec myFindRec;
+	clock_t c_start, c_end;
+	double TimeTaken;
+	size_t blockSize = BLOCK_SIZE;
+	myopt_Parser_t parser;
+	int32_t idGroup, idHelp, idVer, idBlock;
+	int x;
+
+	parser = myopt_InitParser();
+	if ( !parser )
+		return -1;
+
+	idGroup = myopt_AddGroup(parser, "Options", false, false);
+	
+	idHelp  = myopt_AddOption(parser, idGroup, 'h', "help", "Print this message and exit", false, MOB_OVERRIDE, 0, 0, "");
+	
+	idVer   = myopt_AddOption(parser, idGroup, 'v', "version", "Print version and license", false, MOB_OVERRIDE, 0, 0, "");
+	
+	idBlock = myopt_AddOption(parser, idGroup, 'b', "block-size", "Buffer size in bytes (default: 32768)", false, MOB_OVERRIDE, 1, 1, "int");
+
+	myopt_SetPositionalArgsParams(parser, "FILES", 1, OR_MORE, "string");
+	//myopt_SetPositionalArgsParams(parser, "FILES", 0, OR_MORE, "string");
+
+	bool bParse = myopt_ParseArray(parser, argc, argv);
+	
+	idHelp = myopt_LookupLong(parser, "help");
+	if ( idHelp >= 0 && parser->arrayOptArgs[idHelp].countOccurrences > 0 )
+	{
+		printf("%s", parser->strUsage);
+		myopt_FreeParser(parser);
+		return 0;
+	}
+
+	idVer = myopt_LookupLong(parser, "version");
+	if ( idVer >= 0 && parser->arrayOptArgs[idVer].countOccurrences > 0 )
+	{
+		showMessage();
+		myopt_FreeParser(parser);
+		return 0;
+	}
+
+	if ( !bParse )
+	{
+		printf("%s%s", parser->strUsage, parser->strErrors);
+		myopt_FreeParser(parser);
+		return -1;
+	}
+
+	if ( parser->countPosArgs < 1 )
+	{
+		printf("%sError: at least one input file must be specified.\n", parser->strUsage);
+		myopt_FreeParser(parser);
+		return -1;
+	}
+
+	idBlock = myopt_LookupLong(parser, "block-size");
+	if ( idBlock >= 0 && parser->arrayOptArgs[idBlock].countOccurrences > 0 )
+	{
+		if ( parser->arrayOptArgs[idBlock].arrayArgs->intValue > 0 )
+			blockSize = (size_t)parser->arrayOptArgs[idBlock].arrayArgs->intValue;
+	}
+	
+	if ( idBlock >= 0 && parser->arrayOptArgs[idBlock].countOccurrences > 0 )
+	{
+		if ( parser->arrayOptArgs[idBlock].arrayArgs[0].intValue > 0 )
+			blockSize = (size_t)parser->arrayOptArgs[idBlock].arrayArgs[0].intValue;
+	}
+	
+	for ( x = 0; x < parser->countPosArgs; x++ )
+	{
+		const char *fileName = parser->arrayPosArgs[x].strValue;
+		InitFindRec(&myFindRec);
+		c_start = clock();
+		doCount(fileName, &myFindRec, blockSize);
+		c_end = clock();
+		TimeTaken = (double)(c_end - c_start) / CLOCKS_PER_SEC;
+
+		if ( parser->countPosArgs > 1 )
+			printf("=== File: %s ===\n", fileName);
+		printf("Time taken -> %5.5f seconds\n\n\n", TimeTaken);
+		printf("BLOCK_SIZE = %zu\n\n", blockSize);
+		printf("characters   : %llu\n", (unsigned long long)myFindRec.countChars);
+		printf("rows         : %llu\n", (unsigned long long)myFindRec.countRows);
+		printf("longest row  : %llu\n", (unsigned long long)(myFindRec.maxRowLenght > 0 ? myFindRec.maxRowLenght - 1 : 0));
+		printf("words        : %llu\n\n", (unsigned long long)myFindRec.countWords);
+		printf("longest word is long %llu characters\n\n", (unsigned long long)myFindRec.maxWordLenght);
+		printf("one of the longest words: \"%s\".\n\n", myFindRec.szLongerWord);
+	}
+	
+    // Gestione di help, versione, errori di parsing, blocco opzionale e ciclo sui file posizionali con rilascio del parser
+    myopt_FreeParser(parser);
+    
+    return 0;
+}
+
+/*
 int main(int argc, char* argv[])
 {
 	FindRec myFindRec;
@@ -304,3 +442,4 @@ int main(int argc, char* argv[])
 					
 	return 0;
 }
+*/
