@@ -8,24 +8,29 @@ A fast, lightweight command-line utility written in C for counting characters, l
 * **Detailed Statistics**: Reports total characters, total rows, longest row length, total words, and the longest word found.
 * **Benchmark Suite**: Includes Bash scripts (`bench_wc.sh` and `benchmark.sh`) to compare execution times against standard system utilities (`find` and `wc -w`).
 
+## Prerequisites
+
+* **myoptParser**: Required for command-line argument parsing ([Vincenzo1968/myoptParser](https://github.com)).
+* **PCRE2** *(optional)*: Required only to build the `words_pcre2` baseline (`libpcre2-dev` on Ubuntu/Debian).
+* **GNU Autotools**: `autoconf`, `automake`, and a C99-compatible compiler (`gcc`).
+
 ## How to compile
 
-### Linux
+### Using GNU Autotools (Linux)
 
 ```bash
-gcc -Wall -W -std=c99 -O3 -funroll-loops words.c -o words
+autoreconf --install
+./configure
+make -j\$(nproc)
+sudo make install
 ```
 
-For a statically linked binary:
+This builds `src/words` (and `src/words_pcre2` if `libpcre2-8` is detected on your system).
+
+### Manual compilation
 
 ```bash
-gcc -Wall -W -std=c99 -O3 -funroll-loops -static words.c -o words
-```
-
-### Windows
-
-```bash
-gcc -Wall -W -std=c99 -O3 -funroll-loops -static words.c -o words.exe
+gcc -Wall -W -std=c99 -O3 -funroll-loops -I/usr/local/include -L/usr/local/lib src/words.c -o words -lmyoptParser
 ```
 
 ## Benchmarking
@@ -33,30 +38,20 @@ gcc -Wall -W -std=c99 -O3 -funroll-loops -static words.c -o words.exe
 Make the benchmark scripts executable and run them against a directory of `.txt` files (update `TARGET_DIR` inside the scripts if needed):
 
 ```bash
-chmod +x bench_wc.sh benchmark.sh
-./bench_wc.sh
+chmod +x tests/bench_wc.sh tests/bench_wc_pcre2.sh tests/benchmark.sh  tests/test_valgrind.sh
+tests/bench_wc.sh
 ```
 
 ## How to use
 
-### Linux
-
 ```bash
 ./words myfile.txt
 ```
-
-### Windows
-
-```cmd
-words myfile.txt
-```
-
 ### Example output
 
 ```text
-\$ ./words /home/vincenzo/AAA_DATI_21042026/MyGit/AAA_TXT/regexprtrans_01.txt
+\$ src/words ./myfiles/regexprtrans_01.txt
 Time taken -> 0.00012 seconds
-
 
 characters   : 8766
 rows         : 610
@@ -71,17 +66,18 @@ one of the longest words: "sottolineatura".
 ## Valgrind test
 
 ```bash
-$ ./test_valgrind.sh 
+$ testd/test_valgrind.sh 
+Enter directory with .txt samples (or press Enter to use repository files): /home/vincenzo/AAA_DATI_21042026
 ==================================================================
- SUITE DI TEST CON VALGRIND PER ./words
+ VALGRIND MEMORY TEST SUITE FOR /usr/local/bin/words
 ==================================================================
-[TEST 1] Nessun argomento (stampa help)                ... OK (Exit code: 255)
-[TEST 2] File inesistente                              ... OK (Exit code: 0)
-[TEST 3] File vuoto (0 byte)                           ... OK (Exit code: 0)
-[TEST 4] File reale piccolo (regexprtrans_01.txt)      ... OK (Exit code: 0)
-[TEST 5] File reale grande (mio.txt)                   ... OK (Exit code: 0)
+[TEST 1] No arguments (print help)                     ... PASS (Exit code: 255)
+[TEST 2] Non-existent file                             ... PASS (Exit code: 0)
+[TEST 3] Empty file (0 bytes)                          ... PASS (Exit code: 0)
+[TEST 4] Small real file (AAAA_OUTPUT_05.txt)          ... PASS (Exit code: 0)
+[TEST 5] Large real file (mio.txt)                     ... PASS (Exit code: 0)
 ==================================================================
- RISULTATO: TUTTI I 5 TEST SUPERATI SENZA ERRORI O LEAK!
+ RESULT: ALL 5 TESTS PASSED WITH ZERO ERRORS OR LEAKS!
 ==================================================================
 ```
 
@@ -92,13 +88,13 @@ The repository also includes `words_pcre2.c` and `bench_wc_pcre2.sh` as a refere
 ### How to compile `words_pcre2`
 
 ```bash
-gcc -Wall -W -std=c99 -O3 words_pcre2.c -o words_pcre2 -lpcre2-8
+gcc -Wall -W -std=c99 -O3 src/words_pcre2.c -o src/words_pcre2 -lpcre2-8
 ```
 
 ### Benchmark output
 
 ```text
-\$ ./bench_wc_pcre2.sh 
+\$ tests/bench_wc_pcre2.sh 
 Analyzing 79 files (words(BS:32768) vs words_pcre2)...
 
 ====================================================================================

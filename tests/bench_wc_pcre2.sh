@@ -1,9 +1,27 @@
 #!/bin/bash
 
-TARGET_DIR="/home/vincenzo/AAA_DATI_21042026"
-PROG="./src/words"
-PROG_PCRE2="./src/words_pcre2"
-SRC="src/words.c"
+# 1. Leggi la cartella da riga di comando ($1) oppure chiedila interattivamente
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(dirname "$SCRIPT_DIR")"
+SRC="$ROOT_DIR/src/words.c"
+
+if [ -x "$ROOT_DIR/src/words" ]; then
+    PROG="$ROOT_DIR/src/words"
+elif [ -x "/usr/local/bin/words" ]; then
+    PROG="/usr/local/bin/words"
+else
+    echo "Error: executable 'words' not found in src/ or /usr/local/bin."
+    exit 1
+fi
+
+if [ -x "$ROOT_DIR/src/words_pcre2" ]; then
+    PROG_PCRE2="$ROOT_DIR/src/words_pcre2"
+elif [ -x "/usr/local/bin/words_pcre2" ]; then
+    PROG_PCRE2="/usr/local/bin/words_pcre2"
+else
+    echo "Error: executable 'words_pcre2' not found in src/ or /usr/local/bin."
+    exit 1
+fi
 
 if [ ! -x "$PROG" ] || [ ! -x "$PROG_PCRE2" ]; then
     echo "Error: executables $PROG or $PROG_PCRE2 not found."
@@ -12,6 +30,21 @@ fi
 
 BS=$(grep -E '^[[:space:]]*#define[[:space:]]+BLOCK_SIZE' "$SRC" | awk '{print $3}' | tr -d '\r')
 COL_WORDS="words(BS:$BS)"
+
+# Read target directory from CLI argument ($1) or ask interactively
+if [ -n "$1" ]; then
+    TARGET_DIR="$1"
+else
+    read -e -p "Enter the directory path containing .txt files to scan: " TARGET_DIR
+fi
+
+TARGET_DIR="${TARGET_DIR/#\~/$HOME}"
+TARGET_DIR="${TARGET_DIR%/}"
+
+if [ -z "$TARGET_DIR" ] || [ ! -d "$TARGET_DIR" ]; then
+    echo "Error: directory '$TARGET_DIR' does not exist or is not accessible."
+    exit 1
+fi
 
 NUM_FILES=$(find "$TARGET_DIR" -maxdepth 1 -type f -name "*.txt" | wc -l)
 

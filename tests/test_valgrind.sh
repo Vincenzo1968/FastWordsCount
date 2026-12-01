@@ -1,9 +1,39 @@
 #!/bin/bash
 
-PROG="./src/words"
-TARGET_DIR="/home/vincenzo/AAA_DATI_21042026"
-SAMPLE_SMALL="$TARGET_DIR/regexprtrans_01.txt"
-SAMPLE_LARGE="$TARGET_DIR/mio.txt"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE}")" && pwd)"
+ROOT_DIR="$(dirname "$SCRIPT_DIR")"
+
+if [ -x "$ROOT_DIR/src/words" ]; then
+    PROG="$ROOT_DIR/src/words"
+elif [ -x "/usr/local/bin/words" ]; then
+    PROG="/usr/local/bin/words"
+else
+    echo "Error: executable 'words' not found in src/ or /usr/local/bin."
+    exit 1
+fi
+
+# Gestione cartella campione (argomento $1, prompt interattivo o fallback sul repo)
+TARGET_DIR="$1"
+if [ -z "$TARGET_DIR" ] && [ -t 0 ]; then
+    read -e -p "Enter directory with .txt samples (or press Enter to use repository files): " TARGET_DIR
+fi
+
+TARGET_DIR="${TARGET_DIR/#\~/$HOME}"
+TARGET_DIR="${TARGET_DIR%/}"
+
+if [ -n "$TARGET_DIR" ]; then
+    if [ ! -d "$TARGET_DIR" ]; then
+        echo "Error: directory '$TARGET_DIR' does not exist."
+        exit 1
+    fi
+    # Seleziona automaticamente il file .txt non vuoto più piccolo e quello più grande nella cartella
+    SAMPLE_SMALL=$(find "$TARGET_DIR" -maxdepth 1 -type f -name "*.txt" -size +0c -printf "%s %p\n" | sort -n | head -n 1 | cut -d' ' -f2-)
+    SAMPLE_LARGE=$(find "$TARGET_DIR" -maxdepth 1 -type f -name "*.txt" -size +0c -printf "%s %p\n" | sort -nr | head -n 1 | cut -d' ' -f2-)
+else
+    # Fallback portabile sui file del repository (ideale per 'make check')
+    SAMPLE_SMALL="$ROOT_DIR/README.md"
+    SAMPLE_LARGE="$ROOT_DIR/COPYING"
+fi
 
 # Fallback if regexprtrans_01.txt is located inside AAA_TXT
 if [ ! -f "$SAMPLE_SMALL" ]; then
