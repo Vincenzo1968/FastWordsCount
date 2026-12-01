@@ -20,6 +20,8 @@
 
 /* gcc -Wall -W -std=c99 -O3 -funroll-loops words.c -o words */
 /* gcc -Wall -W -std=c99 -O3 -funroll-loops -static words.c -o words */
+/* gcc -Wall -W -std=c99 -O0 g -funroll-loops words.c -o words */
+
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,8 +30,10 @@
 #include <stdint.h>
 #include <time.h>
 
-#define BLOCK_SIZE 4096
+//#define BLOCK_SIZE 4096
 //#define BLOCK_SIZE 8192
+//#define BLOCK_SIZE 16384
+#define BLOCK_SIZE 32768
 
 typedef struct tagFindRec
 {
@@ -73,22 +77,21 @@ void doCount(const char *szFileName, FindRec *myFindRec)
 	unsigned char *myBlock = NULL;
 	
 	szWord[0] = '\0';
-	
-	myBlock = (unsigned char *)malloc(sizeof(unsigned char) * BLOCK_SIZE);
-	if ( !myBlock )
-	{
-		//printf("Memoria insufficiente.\n");
-		printf("insufficient memory.\n");		
-		return;	
-	}
-	
-	fp = fopen(szFileName, "rb");
+		
+	fp = fopen( szFileName, "rb");
 	if ( fp == NULL )
 	{
-		//printf("Errore nell'apertura del file %s. Addio!\n", szFileName);
 		printf("Error opening file %s.\n", szFileName);
 		return;
-	}	
+	}
+
+	myBlock = ( unsigned char *) malloc( sizeof( unsigned char) * BLOCK_SIZE);
+	if ( ! myBlock )
+	{
+		printf("insufficient memory.\n");
+		fclose( fp);
+		return;
+	}
 	
 	x = 0;
 	blockLen = 0;
@@ -289,6 +292,8 @@ int main(int argc, char* argv[])
 	//printf("\nLa parola più lunga è lunga %d byte.\n", myFindRec.maxWordLenght);
 	//printf("\nEcco una delle parole più lunghe: \"%s\".\n", myFindRec.szLongerWord);	
 	
+	printf("BLOCK_SIZE = %d\n\n", BLOCK_SIZE);
+	
 	printf("characters   : %llu\n", (unsigned long long)myFindRec.countChars);		
 	printf("rows         : %llu\n", (unsigned long long)myFindRec.countRows);
 	printf("longest row  : %llu\n", (unsigned long long)myFindRec.maxRowLenght - 1);
@@ -297,6 +302,6 @@ int main(int argc, char* argv[])
 	printf("\none of the longest words: \"%s\".\n", myFindRec.szLongerWord);
 	
 	printf("\n");
-				
+					
 	return 0;
 }

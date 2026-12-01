@@ -2,15 +2,24 @@
 
 TARGET_DIR="/home/vincenzo/AAA_DATI_21042026"
 PROG="./words"
+SRC="words.c"
 
 if [ ! -x "$PROG" ]; then
-    echo "Errore: eseguibile $PROG non trovato o non eseguibile."
+    echo "Error: executable $PROG not found or not executable."
     exit 1
+fi
+
+# Automatically extract the active BLOCK_SIZE value from words.c
+BS=$(grep -E '^[[:space:]]*#define[[:space:]]+BLOCK_SIZE' "$SRC" | awk '{print $3}' | tr -d '\r')
+if [ -z "$BS" ]; then
+    COL_WORDS="words"
+else
+    COL_WORDS="words(BS: $BS)"
 fi
 
 NUM_FILES=$(find "$TARGET_DIR" -maxdepth 1 -type f -name "*.txt" | wc -l)
 
-# Funzione per misurare il tempo in millisecondi
+# Helper function to measure execution time in milliseconds
 measure_ms() {
     local start end
     start=$(date +%s%N)
@@ -19,38 +28,38 @@ measure_ms() {
     awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", (e - s) / 1000000 }'
 }
 
-echo "Analisi dei $NUM_FILES file in corso..."
+echo "Analyzing $NUM_FILES files ($COL_WORDS)..."
 
-# 1. Tempi modalità Sequenziale (1 processo per ogni file)
+# 1. Sequential mode (1 process per file)
 T_FIND_SEQ=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.txt\" -exec wc -w {} \;")
 T_WORDS_SEQ=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.txt\" -exec \"$PROG\" {} \;")
 
-# 2. Tempi modalità Batch / Raggruppata (tutti i file in una singola chiamata, dove supportato)
+# 2. Batch mode (grouped arguments)
 T_FIND_BATCH=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.txt\" -exec wc -w {} +")
 
-# 3. Tempi modalità Parallela (tutti i core della CPU con xargs)
+# 3. Parallel mode (all CPU cores via xargs)
 T_FIND_PAR=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.txt\" -print0 | xargs -0 -n 1 -P \"$(nproc)\" wc -w")
 T_WORDS_PAR=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.txt\" -print0 | xargs -0 -n 1 -P \"$(nproc)\" \"$PROG\"")
 
-# Calcolo totale parole contate da find (+ wc -w)
+# Total words counted by find (+ wc -w)
 TOT_WORDS_FIND=$(find "$TARGET_DIR" -maxdepth 1 -type f -name "*.txt" -exec wc -w {} + | tail -n 1 | awk '{print $1}')
 
-# Calcolo totale parole contate da ./words (somma la riga "words : N" di ogni file)
+# Total words counted by ./words
 TOT_WORDS_PROG=$(find "$TARGET_DIR" -maxdepth 1 -type f -name "*.txt" -exec "$PROG" {} \; | grep "^words" | awk -F':' '{sum += $2} END {print sum}')
 
-# Stampa della tabella riepilogativa
+# Print summary table
 echo ""
-echo "=================================================================="
-printf " CONFRONTO TEMPI DI CONTEGGIO PAROLE (%d file .txt)\n" "$NUM_FILES"
-echo "=================================================================="
-printf "%-32s | %13s | %13s\n" "Modalità" "find (wc -w)" "words"
-echo "---------------------------------+---------------+---------------"
-printf "%-32s | %10s ms | %10s ms\n" "Sequenziale (1 proc/file)" "$T_FIND_SEQ" "$T_WORDS_SEQ"
-printf "%-32s | %10s ms | %13s\n" "Batch (-exec ... +)" "$T_FIND_BATCH" "N/D (1 file)"
-printf "%-32s | %10s ms | %10s ms\n" "Parallelo ($(nproc) core)" "$T_FIND_PAR" "$T_WORDS_PAR"
-echo "=================================================================="
+echo "======================================================================"
+printf " WORD COUNT EXECUTION TIME COMPARISON (%d .txt files)\n" "$NUM_FILES"
+echo "======================================================================"
+printf "%-30s | %13s | %19s\n" "Mode" "find (wc -w)" "$COL_WORDS"
+echo "-------------------------------+---------------+---------------------"
+printf "%-30s | %10s ms | %16s ms\n" "Sequential (1 proc/file)" "$T_FIND_SEQ" "$T_WORDS_SEQ"
+printf "%-30s | %10s ms | %19s\n" "Batch (-exec ... +)" "$T_FIND_BATCH" "N/A (1 file)"
+printf "%-30s | %10s ms | %16s ms\n" "Parallel ($(nproc) cores)" "$T_FIND_PAR" "$T_WORDS_PAR"
+echo "======================================================================"
 echo ""
-echo "RIEPILOGO CONTEGGIO PAROLE:"
-printf " - Totale parole contate da find (wc -w) : %s\n" "$TOT_WORDS_FIND"
-printf " - Totale parole contate da words        : %s\n" "$TOT_WORDS_PROG"
+echo "WORD COUNT SUMMARY:"
+printf " - Total words counted by find (wc -w) : %s\n" "$TOT_WORDS_FIND"
+printf " - Total words counted by %-12s : %s\n" "$COL_WORDS" "$TOT_WORDS_PROG"
 echo ""

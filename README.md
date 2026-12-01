@@ -68,6 +68,23 @@ longest word is long 14 characters
 one of the longest words: "sottolineatura".
 ```
 
+## Valgrind test
+
+```bash
+$ ./test_valgrind.sh 
+==================================================================
+ SUITE DI TEST CON VALGRIND PER ./words
+==================================================================
+[TEST 1] Nessun argomento (stampa help)                ... OK (Exit code: 255)
+[TEST 2] File inesistente                              ... OK (Exit code: 0)
+[TEST 3] File vuoto (0 byte)                           ... OK (Exit code: 0)
+[TEST 4] File reale piccolo (regexprtrans_01.txt)      ... OK (Exit code: 0)
+[TEST 5] File reale grande (mio.txt)                   ... OK (Exit code: 0)
+==================================================================
+ RISULTATO: TUTTI I 5 TEST SUPERATI SENZA ERRORI O LEAK!
+==================================================================
+```
+
 ## License
 
 This project is licensed under the GNU General Public License v3.0 - see the [COPYING](COPYING) file for details.
