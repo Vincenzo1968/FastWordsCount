@@ -1,25 +1,73 @@
-FastWordsCount
-==============
+# FastWordsCount
 
-Program for counting words(and lines, chars, etc) in text files.
+A fast, lightweight command-line utility written in C for counting characters, lines, and words in text files, as well as finding the longest line and the longest word.
 
-### How to compile:
+## Features
 
-*Linux*:
+* **High Performance**: Reads files using an 8 KB buffer and optimizes character classification without heavy library overhead.
+* **Detailed Statistics**: Reports total characters, total rows, longest row length, total words, and the longest word found.
+* **Benchmark Suite**: Includes Bash scripts (`bench_wc.sh` and `benchmark.sh`) to compare execution times against standard system utilities (`find` and `wc -w`).
 
-    gcc -Wall -W -std=c99 -O3 -funroll-loops -static words.c -o words
-    
-*Windows*:
+## How to compile
 
-    gcc -Wall -W -std=c99 -O3 -funroll-loops -static words.c -o words.exe
-    
-### How to run:
+### Linux
 
-*Linux*:
+```bash
+gcc -Wall -W -std=c99 -O3 -funroll-loops words.c -o words
+```
 
-    ./words myfile.txt
-    
-*Windows*:
+For a statically linked binary:
 
-    words myfile.txt
-    
+```bash
+gcc -Wall -W -std=c99 -O3 -funroll-loops -static words.c -o words
+```
+
+### Windows
+
+```bash
+gcc -Wall -W -std=c99 -O3 -funroll-loops -static words.c -o words.exe
+```
+
+## Benchmarking
+
+Make the benchmark scripts executable and run them against a directory of `.txt` files (update `TARGET_DIR` inside the scripts if needed):
+
+```bash
+chmod +x bench_wc.sh benchmark.sh
+./bench_wc.sh
+```
+
+## How to use
+
+### Linux
+
+```bash
+./words myfile.txt
+```
+
+### Windows
+
+```cmd
+words myfile.txt
+```
+
+### Example output
+
+```text
+\$ ./words /home/vincenzo/AAA_DATI_21042026/MyGit/AAA_TXT/regexprtrans_01.txt
+Time taken -> 0.00012 seconds
+
+
+characters   : 8766
+rows         : 610
+longest row  : 62
+words        : 1073
+
+longest word is long 14 characters
+
+one of the longest words: "sottolineatura".
+```
+
+## License
+
+This project is licensed under the GNU General Public License v3.0 - see the [COPYING](COPYING) file for details.

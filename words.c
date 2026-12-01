@@ -28,8 +28,8 @@
 #include <stdint.h>
 #include <time.h>
 
-//#define BLOCK_SIZE 4096
-#define BLOCK_SIZE 8192
+#define BLOCK_SIZE 4096
+//#define BLOCK_SIZE 8192
 
 typedef struct tagFindRec
 {

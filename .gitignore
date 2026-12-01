@@ -1,0 +1,38 @@
+# Compiled binaries and object files
+words
+words.exe
+*.o
+*.lo
+*.la
+*.a
+*.so
+*.dylib
+*.out
+
+# Autotools generated files and directories
+Makefile
+Makefile.in
+aclocal.m4
+autom4te.cache/
+compile
+config.guess
+config.h
+config.h.in
+config.log
+config.status
+config.sub
+configure
+depcomp
+install-sh
+libtool
+ltmain.sh
+missing
+stamp-h1
+.deps/
+.libs/
+
+# Editor and OS temporary files
+*~
+*.swp
+*.swo
+.DS_Store
