@@ -34,6 +34,8 @@
 #include <sys/stat.h>
 #include <sys/mman.h>
 #include <vlc_regex_parser.h>
+#include <vlc_regex_compile.h>
+#include <vlc_regex_vm.h>
 
 #include "my_utils.h"
 
@@ -63,75 +65,6 @@ typedef struct
     uint64_t countBytes, countRows, maxRowLen, countWords, maxWordLen;
     char longestWord[1024];
 } FindRec;
-
-/* Valuta ricorsivamente i nodi di una classe di caratteri [...] sull'AST */
-static int ast_match_set_node(const nodeType *node, uint32_t byteVal)
-{
-    if (!node)
-        return 0;
-
-    if (node->type == typeOpr)
-    {
-        if (node->type1 == AST_SET_ITEMS)
-        {
-            for (int i = 0; i < node->u.opr.nops; i++)
-            {
-                if (ast_match_set_node(node->u.opr.op[i], byteVal))
-                    return 1;
-            }
-            return 0;
-        }
-        else if (node->type1 == AST_RANGE && node->u.opr.nops == 2)
-        {
-            const nodeType *lo = node->u.opr.op[0];
-            const nodeType *hi = node->u.opr.op[1];
-            if (lo && hi && lo->hasCodepoint && hi->hasCodepoint)
-                return (byteVal >= lo->codepoint && byteVal <= hi->codepoint);
-            return 0;
-        }
-    }
-    else if (node->type == typeCon && node->hasCodepoint)
-    {
-        return (byteVal == node->codepoint);
-    }
-
-    return 0;
-}
-
-/* Valuta un nodo AST a partire da offset; restituisce la lunghezza del match o -1 */
-static int64_t ast_match_at(const nodeType *node, const uint8_t *data, uint64_t len, uint64_t offset)
-{
-    if (!node || offset >= len)
-        return -1;
-
-    switch (node->type1)
-    {
-        case AST_PLUS:
-        {
-            const nodeType *child = node->u.opr.op[0];
-            uint64_t cur = offset;
-            while (cur < len)
-            {
-                int64_t step = ast_match_at(child, data, len, cur);
-                if (step <= 0)
-                    break;
-                cur += (uint64_t)step;
-            }
-            return (cur > offset) ? (int64_t)(cur - offset) : -1;
-        }
-
-        case AST_POSITIVE_SET:
-            return ast_match_set_node(node->u.opr.op[0], data[offset]) ? 1 : -1;
-
-        case AST_NEGATIVE_SET:
-            return !ast_match_set_node(node->u.opr.op[0], data[offset]) ? 1 : -1;
-
-        default:
-            if (node->type == typeCon && node->hasCodepoint)
-                return (data[offset] == node->codepoint) ? 1 : -1;
-            return -1;
-    }
-}
 
 int doCountVlcRegex(const char *filename, FindRec *rec)
 {
@@ -203,27 +136,35 @@ int doCountVlcRegex(const char *filename, FindRec *rec)
         return -1;
     }
 
-    /* Word counting by evaluating AST */
-    uint64_t offset = 0;
-    while (offset < rec->countBytes)
+    /* Compile AST to bytecode and execute on VM */
+    vlc_bytecode_prog_t *prog = vlc_regex_compile_ast(&astRes.arena, astRes.root, (uint32_t)astRes.groupCount);
+    if (!prog)
     {
-        int64_t wlen = ast_match_at(astRes.root, data, rec->countBytes, offset);
-        if (wlen > 0)
+        fprintf(stderr, "vlcregex bytecode compile error.\n");
+        vlcregex_ast_free(&astRes);
+        munmap((void *)data, rec->countBytes);
+        rec->countBytes = 0;
+        return -1;
+    }
+
+    int ovector[2] = { -1, -1 };
+    size_t offset = 0;
+    while (offset < (size_t)rec->countBytes)
+    {
+        int rc = vlc_vm_exec(prog, data, (size_t)rec->countBytes, offset, ovector, 2);
+        if (rc != VLC_MATCH_OK)
+            break;
+
+        uint64_t wlen = (uint64_t)(ovector[1] - ovector[0]);
+        rec->countWords++;
+        if (wlen > rec->maxWordLen)
         {
-            rec->countWords++;
-            if ((uint64_t)wlen > rec->maxWordLen)
-            {
-                rec->maxWordLen = (uint64_t)wlen;
-                size_t copy = wlen < 1023 ? (size_t)wlen : 1023;
-                memcpy(rec->longestWord, data + offset, copy);
-                rec->longestWord[copy] = '\0';
-            }
-            offset += (uint64_t)wlen;
+            rec->maxWordLen = wlen;
+            size_t copy = wlen < 1023 ? (size_t)wlen : 1023;
+            memcpy(rec->longestWord, data + ovector[0], copy);
+            rec->longestWord[copy] = '\0';
         }
-        else
-        {
-            offset++;
-        }
+        offset = (size_t)ovector[1];
     }
 
     vlcregex_ast_free(&astRes);
