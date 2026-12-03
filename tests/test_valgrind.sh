@@ -14,7 +14,7 @@ fi
 
 # Gestione cartella campione (argomento $1, prompt interattivo o fallback sul repo)
 TARGET_DIR="$1"
-if [ -z "$TARGET_DIR" ] && [ -t 0 ]; then
+if [ -z "$TARGET_DIR" ] && [ -t 0 ] && [ -z "$srcdir" ]; then
     read -e -p "Enter directory with .txt samples (or press Enter to use repository files): " TARGET_DIR
 fi
 
