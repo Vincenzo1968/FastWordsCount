@@ -11,7 +11,7 @@ Alongside the main optimized buffered reader (`words`), the project includes two
 * **High-Speed Buffered I/O (`words`)**: Processes files in configurable blocks (default: `32768` bytes) with a fast-path for single-file execution and multi-file batch support.
 * **Regex Engine Comparisons**:
   * `words_pcre2`: Uses `mmap` and **PCRE2** (with JIT compilation when available).
-  * `words_vlcRegexLibrary`: Uses `mmap` and **[libvlcregex](https://github.com)** to parse the regex into an Abstract Syntax Tree (AST) and evaluate matches directly on the AST nodes.
+    - `words_vlcRegexLibrary`: Uses `mmap` and **libvlcregex** to parse the regex into an AST, compile it to bytecode, and execute matches on its stack-based VM with bitmap fast-skip.
 * **Hardware & Build Diagnostics (`-w`, `--hardware-info`)**: Displays compiler version, optimization level, C standard, OS/kernel info, CPU model, allowed logical CPUs (via `sched_getaffinity`), RAM statistics, and process peak RSS.
 * **Bilingual Output (`-i`, `--italian-msg`)**: Supports both English (default) and Italian output for reports and hardware diagnostics.
 
@@ -107,9 +107,9 @@ Tested on **79 `.txt` files** (258,725 total words) on an Intel Core i5-3350P (4
 
 | Execution Mode | `find (wc -w)` | `words(BS:32768)` | `words_vlcRegexLibrary` | `words_pcre2` |
 | :--- | :---: | :---: | :---: | :---: |
-| **Sequential** (`1 proc/file`) | 96.96 ms | **86.10 ms** | 174.93 ms | 112.43 ms |
-| **Batch** (`-exec ... +`) | 18.57 ms | **14.81 ms** | N/A (1 file) | N/A (1 file) |
-| **Parallel** (`4 cores`) | 37.27 ms | **32.82 ms** | 43.14 ms | 34.33 ms |
+| **Sequential** (`1 proc/file`) | 79.66 ms | **67.46 ms** | 80.92 ms | 88.17 ms |
+| **Batch** (`-exec ... +`) | 14.73 ms | **11.03 ms** | N/A (1 file) | N/A (1 file) |
+| **Parallel** (`4 cores`) | 37.83 ms | **33.56 ms** | 36.97 ms | 43.42 ms |
 
 > *Note: `wc -w` counts whitespace-delimited tokens (232,932), whereas `words`, `words_vlcRegexLibrary`, and `words_pcre2` count alphabetic words matching `[A-Za-z\xC0-\xD6\xD9-\xF6\xF9-\xFF]+` (258,725).*
 
