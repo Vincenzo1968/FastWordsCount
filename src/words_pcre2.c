@@ -36,6 +36,8 @@
 #include <sys/mman.h>
 #include <pcre2.h>
 
+#include "my_utils.h"
+
 /*
  * NOTE (encoding): like words.c, this program is byte-oriented.
  * The PCRE2 pattern uses Latin-1 byte ranges (65-90, 97-122, 192-214,
@@ -162,14 +164,16 @@ int doCountPCRE2(const char *filename, FindRec *rec)
     return 0;
 }
 
-// gcc -Wall -W -std=c99 -O3 words_pcre2.c -o words_pcre2 -lpcre2-8
-// ./words_pcre2 /home/vincenzo/AAA_DATI_21042026/MyGit/AAA_TXT/regexprtrans_01.txt
+// gcc -Wall -W -std=c99 -O3 my_utils.c words_pcre2.c -o words_pcre2 -lpcre2-8
+// ./words_pcre2 ~/AAA_TXT/myfile.txt
 
 int main(int argc, char *argv[])
 {
+	int32_t bShowItalianMsg = 0;
+	
     if (argc < 2)
     {
-        fprintf(stderr, "Usage: %s InputFileName\n", argv[0]);
+        fprintf(stderr, "Usage: %s InputFileName [w]\nThe optional 'w' flag, if specified, prints information about the PC's hardware configuration.\n", argv[0]);
         return 1;
     }
 
@@ -192,6 +196,9 @@ int main(int argc, char *argv[])
     printf("words        : %llu\n\n", (unsigned long long)rec.countWords);
     printf("longest word is long %llu characters\n\n", (unsigned long long)rec.maxWordLen);
     printf("one of the longest words: \"%s\".\n", rec.longestWord);
+    
+    if ( argc >= 3 && 'w' == argv[2][0] && '\0' == argv[2][1] )
+        PrintHardwareInfo(bShowItalianMsg);
 
     return 0;
 }

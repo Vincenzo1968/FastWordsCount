@@ -14,6 +14,15 @@ else
     exit 1
 fi
 
+if [ -x "$ROOT_DIR/src/words_vlcRegexLibrary" ]; then
+    PROG_VLCREGEX="$ROOT_DIR/src/words_vlcRegexLibrary"
+elif [ -x "/usr/local/bin/words_vlcRegexLibrary" ]; then
+    PROG_VLCREGEX="/usr/local/bin/words_vlcRegexLibrary"
+else
+    echo "Error: executable 'words_vlcRegexLibrary' not found in src/ or /usr/local/bin."
+    exit 1
+fi
+
 if [ -x "$ROOT_DIR/src/words_pcre2" ]; then
     PROG_PCRE2="$ROOT_DIR/src/words_pcre2"
 elif [ -x "/usr/local/bin/words_pcre2" ]; then
@@ -23,13 +32,9 @@ else
     exit 1
 fi
 
-if [ ! -x "$PROG" ] || [ ! -x "$PROG_PCRE2" ]; then
-    echo "Error: executables $PROG or $PROG_PCRE2 not found."
-    exit 1
-fi
-
 BS=$(grep -E '^[[:space:]]*#define[[:space:]]+BLOCK_SIZE' "$SRC" | awk '{print $3}' | tr -d '\r')
 COL_WORDS="words(BS:$BS)"
+COL_VLCREGEX="words_vlcRegexLibrary"
 
 # Read target directory from CLI argument ($1) or ask interactively
 if [ -n "$1" ]; then
@@ -56,11 +61,12 @@ measure_ms() {
     awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", (e - s) / 1000000 }'
 }
 
-echo "Analyzing $NUM_FILES files ($COL_WORDS vs words_pcre2)..."
+echo "Analyzing $NUM_FILES files ($COL_WORDS vs $COL_VLCREGEX vs words_pcre2)..."
 
 # 1. Sequential mode (1 process per file)
 T_FIND_SEQ=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.txt\" -exec wc -w {} \;")
 T_WORDS_SEQ=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.txt\" -exec \"$PROG\" {} \;")
+T_VLCREGEX_SEQ=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.txt\" -exec \"$PROG_VLCREGEX\" {} \;")
 T_PCRE2_SEQ=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.txt\" -exec \"$PROG_PCRE2\" {} \;")
 
 # 2. Batch mode
@@ -70,26 +76,29 @@ T_WORDS_BATCH=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.t
 # 3. Parallel mode (all CPU cores)
 T_FIND_PAR=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.txt\" -print0 | xargs -0 -n 1 -P \"$(nproc)\" wc -w")
 T_WORDS_PAR=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.txt\" -print0 | xargs -0 -n 1 -P \"$(nproc)\" \"$PROG\"")
+T_VLCREGEX_PAR=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.txt\" -print0 | xargs -0 -n 1 -P \"$(nproc)\" \"$PROG_VLCREGEX\"")
 T_PCRE2_PAR=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.txt\" -print0 | xargs -0 -n 1 -P \"$(nproc)\" \"$PROG_PCRE2\"")
 
 # Word count totals
 TOT_FIND=$(find "$TARGET_DIR" -maxdepth 1 -type f -name "*.txt" -exec wc -w {} + | tail -n 1 | awk '{print $1}')
-TOT_WORDS=$(find "$TARGET_DIR" -maxdepth 1 -type f -name "*.txt" -exec "$PROG" {} \; | grep "^words" | awk -F':' '{sum += $2} END {print sum}')
-TOT_PCRE2=$(find "$TARGET_DIR" -maxdepth 1 -type f -name "*.txt" -exec "$PROG_PCRE2" {} \; | grep "^words" | awk -F':' '{sum += $2} END {print sum}')
+TOT_WORDS=$(find "$TARGET_DIR" -maxdepth 1 -type f -name "*.txt" -exec "$PROG" {} \; | grep -E "^(words|parole)" | awk -F':' '{sum += $2} END {print sum}')
+TOT_VLCREGEX=$(find "$TARGET_DIR" -maxdepth 1 -type f -name "*.txt" -exec "$PROG_VLCREGEX" {} \; | grep -E "^(words|parole)" | awk -F':' '{sum += $2} END {print sum}')
+TOT_PCRE2=$(find "$TARGET_DIR" -maxdepth 1 -type f -name "*.txt" -exec "$PROG_PCRE2" {} \; | grep -E "^(words|parole)" | awk -F':' '{sum += $2} END {print sum}')
 
 echo ""
-echo "===================================================================================="
+echo "============================================================================================================"
 printf " WORD COUNT EXECUTION TIME COMPARISON (%d .txt files)\n" "$NUM_FILES"
-echo "===================================================================================="
-printf "%-26s | %13s | %17s | %15s\n" "Mode" "find (wc -w)" "$COL_WORDS" "words_pcre2"
-echo "---------------------------+---------------+-------------------+-----------------"
-printf "%-26s | %10s ms | %14s ms | %12s ms\n" "Sequential (1 proc/file)" "$T_FIND_SEQ" "$T_WORDS_SEQ" "$T_PCRE2_SEQ"
-printf "%-26s | %10s ms | %14s ms | %15s\n" "Batch (-exec ... +)" "$T_FIND_BATCH" "$T_WORDS_BATCH" "N/A (1 file)"
-printf "%-26s | %10s ms | %14s ms | %12s ms\n" "Parallel ($(nproc) cores)" "$T_FIND_PAR" "$T_WORDS_PAR" "$T_PCRE2_PAR"
-echo "===================================================================================="
+echo "============================================================================================================"
+printf "%-26s | %13s | %17s | %21s | %15s\n" "Mode" "find (wc -w)" "$COL_WORDS" "$COL_VLCREGEX" "words_pcre2"
+echo "---------------------------+---------------+-------------------+-----------------------+-----------------"
+printf "%-26s | %10s ms | %14s ms | %18s ms | %12s ms\n" "Sequential (1 proc/file)" "$T_FIND_SEQ" "$T_WORDS_SEQ" "$T_VLCREGEX_SEQ" "$T_PCRE2_SEQ"
+printf "%-26s | %10s ms | %14s ms | %21s | %15s\n" "Batch (-exec ... +)" "$T_FIND_BATCH" "$T_WORDS_BATCH" "N/A (1 file)" "N/A (1 file)"
+printf "%-26s | %10s ms | %14s ms | %18s ms | %12s ms\n" "Parallel ($(nproc) cores)" "$T_FIND_PAR" "$T_WORDS_PAR" "$T_VLCREGEX_PAR" "$T_PCRE2_PAR"
+echo "============================================================================================================"
 echo ""
 echo "WORD COUNT SUMMARY:"
-printf " - Total words counted by find (wc -w) : %s\n" "$TOT_FIND"
-printf " - Total words counted by %-12s : %s\n" "$COL_WORDS" "$TOT_WORDS"
-printf " - Total words counted by words_pcre2  : %s\n" "$TOT_PCRE2"
+printf " - Total words counted by %-21s : %s\n" "find (wc -w)" "$TOT_FIND"
+printf " - Total words counted by %-21s : %s\n" "$COL_WORDS" "$TOT_WORDS"
+printf " - Total words counted by %-21s : %s\n" "$COL_VLCREGEX" "$TOT_VLCREGEX"
+printf " - Total words counted by %-21s : %s\n" "words_pcre2" "$TOT_PCRE2"
 echo ""
