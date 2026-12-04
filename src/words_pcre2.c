@@ -52,7 +52,7 @@ typedef struct
     char longestWord[1024];
 } FindRec;
 
-int doCountPCRE2(const char *filename, FindRec *rec)
+int doCountPCRE2(pcre2_code *re, int use_jit, pcre2_match_data *md, const char *filename, FindRec *rec)
 {
     memset(rec, 0, sizeof(FindRec));
 
@@ -110,31 +110,7 @@ int doCountPCRE2(const char *filename, FindRec *rec)
         if (col > rec->maxRowLen) rec->maxRowLen = col;
     }
 
-    /* Word counting */
-    int errnum;
-    PCRE2_SIZE erroff;
-    PCRE2_SPTR pat = (PCRE2_SPTR)"[A-Za-z\\xC0-\\xD6\\xD9-\\xF6\\xF9-\\xFF]+";
-    pcre2_code *re = pcre2_compile(pat, PCRE2_ZERO_TERMINATED, PCRE2_UTF, &errnum, &erroff, NULL);
-    if (re == NULL)
-    {
-        fprintf(stderr, "PCRE2 compile error %d at pattern offset %llu\n",
-                errnum, (unsigned long long)erroff);
-        munmap((void *)data, rec->countBytes);
-        rec->countBytes = 0;
-        return -1;
-    }
 
-    int use_jit = (pcre2_jit_compile(re, PCRE2_JIT_COMPLETE) == 0);
-
-    pcre2_match_data *md = pcre2_match_data_create_from_pattern(re, NULL);
-    if (md == NULL)
-    {
-        fprintf(stderr, "PCRE2: failed to allocate match data.\n");
-        pcre2_code_free(re);
-        munmap((void *)data, rec->countBytes);
-        rec->countBytes = 0;
-        return -1;
-    }
 
     PCRE2_SIZE offset = 0;
     while (offset < rec->countBytes)
@@ -158,8 +134,6 @@ int doCountPCRE2(const char *filename, FindRec *rec)
         offset = ov[1];
     }
 
-    pcre2_match_data_free(md);
-    pcre2_code_free(re);
     munmap((void *)data, rec->countBytes);
     return 0;
 }
@@ -177,28 +151,33 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    FindRec rec;
-    memset(&rec, 0, sizeof(FindRec));
-
-    clock_t c_start = clock();
-    int ret = doCountPCRE2(argv[1], &rec);
-    clock_t c_end = clock();
-
-    if (ret != 0)
-        return 1;
-
-    double time_taken = (double)(c_end - c_start) / CLOCKS_PER_SEC;
-
-    printf("Time taken -> %5.5f seconds\n\n\n", time_taken);
-    printf("bytes        : %llu\n", (unsigned long long)rec.countBytes);
-    printf("rows         : %llu\n", (unsigned long long)rec.countRows);
-    printf("longest row  : %llu\n", (unsigned long long)rec.maxRowLen);
-    printf("words        : %llu\n\n", (unsigned long long)rec.countWords);
-    printf("longest word is long %llu characters\n\n", (unsigned long long)rec.maxWordLen);
-    printf("one of the longest words: \"%s\".\n", rec.longestWord);
+    int errnum; PCRE2_SIZE erroff;
+    pcre2_code *re = pcre2_compile((PCRE2_SPTR)"[A-Za-z\\xC0-\\xD6\\xD9-\\xF6\\xF9-\\xFF]+", PCRE2_ZERO_TERMINATED, PCRE2_UTF, &errnum, &erroff, NULL);
+    if (!re) return 1;
+    int use_jit = (pcre2_jit_compile(re, PCRE2_JIT_COMPLETE) == 0);
+    pcre2_match_data *md = pcre2_match_data_create_from_pattern(re, NULL);
+    if (!md) { pcre2_code_free(re); return 1; }
+    int exitCode = 0;
+    for (int i = 1; i < argc; i++) {
+        if (i >= 2 && strcmp(argv[i], "w") == 0 && access(argv[i], F_OK) != 0) continue;
+        FindRec rec;
+        clock_t c_start = clock();
+        int ret = doCountPCRE2(re, use_jit, md, argv[i], &rec);
+        clock_t c_end = clock();
+        if (ret != 0) { exitCode = 1; continue; }
+        double time_taken = (double)(c_end - c_start) / CLOCKS_PER_SEC;
+        printf("Time taken -> %5.5f seconds\n\n\n", time_taken);
+        printf("bytes        : %llu\n", (unsigned long long)rec.countBytes);
+        printf("rows         : %llu\n", (unsigned long long)rec.countRows);
+        printf("longest row  : %llu\n", (unsigned long long)rec.maxRowLen);
+        printf("words        : %llu\n\n", (unsigned long long)rec.countWords);
+        printf("longest word is long %llu characters\n\n", (unsigned long long)rec.maxWordLen);
+        printf("one of the longest words: \"%s\".\n", rec.longestWord);
+    }
+    pcre2_match_data_free(md); pcre2_code_free(re);
     
     if ( argc >= 3 && 'w' == argv[2][0] && '\0' == argv[2][1] )
         PrintHardwareInfo(bShowItalianMsg);
 
-    return 0;
+    return exitCode;
 }

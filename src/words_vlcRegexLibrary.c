@@ -66,7 +66,7 @@ typedef struct
     char longestWord[1024];
 } FindRec;
 
-int doCountVlcRegex(const char *filename, FindRec *rec)
+int doCountVlcRegex(const vlcregex_t *re, const char *filename, FindRec *rec)
 {
     memset(rec, 0, sizeof(FindRec));
 
@@ -123,35 +123,11 @@ int doCountVlcRegex(const char *filename, FindRec *rec)
         if (col > rec->maxRowLen) rec->maxRowLen = col;
     }
 
-    /* Parse regex into AST via libvlcregex */
-    const char *pat = "[A-Za-z\\xC0-\\xD6\\xD9-\\xF6\\xF9-\\xFF]+";
-    RegexAstResult astRes;
-    RegexError astErr;
-    if (!vlcregex_parse(pat, strlen(pat), &astRes, &astErr))
-    {
-        fprintf(stderr, "vlcregex parse error at col %d:%d: %s\n",
-                astErr.firstColumn, astErr.lastColumn, astErr.message);
-        munmap((void *)data, rec->countBytes);
-        rec->countBytes = 0;
-        return -1;
-    }
-
-    /* Compile AST to bytecode and execute on VM */
-    vlc_bytecode_prog_t *prog = vlc_regex_compile_ast(&astRes.arena, astRes.root, (uint32_t)astRes.groupCount);
-    if (!prog)
-    {
-        fprintf(stderr, "vlcregex bytecode compile error.\n");
-        vlcregex_ast_free(&astRes);
-        munmap((void *)data, rec->countBytes);
-        rec->countBytes = 0;
-        return -1;
-    }
-
     size_t ovector[2] = { (size_t)-1, (size_t)-1 };
     size_t offset = 0;
     while (offset < (size_t)rec->countBytes)
     {
-        int rc = vlc_vm_exec(prog, data, (size_t)rec->countBytes, offset, ovector, 2);
+        int rc = vlcregex_exec(re, (const char *)data, (size_t)rec->countBytes, offset, ovector, 2);
         if (rc != VLC_MATCH_OK)
             break;
 
@@ -167,7 +143,6 @@ int doCountVlcRegex(const char *filename, FindRec *rec)
         offset = (size_t)ovector[1];
     }
 
-    vlcregex_ast_free(&astRes);
     munmap((void *)data, rec->countBytes);
     return 0;
 }
@@ -200,28 +175,34 @@ int main(int argc, char *argv[])
         }
     }
 
-    FindRec rec;
-    memset(&rec, 0, sizeof(FindRec));
-
-    clock_t c_start = clock();
-    int ret = doCountVlcRegex(argv[1], &rec);
-    clock_t c_end = clock();
-
-    if (ret != 0)
-        return 1;
-
-    double time_taken = (double)(c_end - c_start) / CLOCKS_PER_SEC;
-
-    printf(bShowItalianMsg ? MSG_REP_TIME_IT    : MSG_REP_TIME_EN,    time_taken);
-    printf(bShowItalianMsg ? MSG_REP_BYTES_IT   : MSG_REP_BYTES_EN,   (unsigned long long)rec.countBytes);
-    printf(bShowItalianMsg ? MSG_REP_ROWS_IT    : MSG_REP_ROWS_EN,    (unsigned long long)rec.countRows);
-    printf(bShowItalianMsg ? MSG_REP_MAXROW_IT  : MSG_REP_MAXROW_EN,  (unsigned long long)rec.maxRowLen);
-    printf(bShowItalianMsg ? MSG_REP_WORDS_IT   : MSG_REP_WORDS_EN,   (unsigned long long)rec.countWords);
-    printf(bShowItalianMsg ? MSG_REP_MAXWLEN_IT : MSG_REP_MAXWLEN_EN, (unsigned long long)rec.maxWordLen);
-    printf(bShowItalianMsg ? MSG_REP_LONGEST_IT : MSG_REP_LONGEST_EN, rec.longestWord);
+    const char *pat = "[A-Za-z\\xC0-\\xD6\\xD9-\\xF6\\xF9-\\xFF]+";
+    RegexError err;
+    vlcregex_t *re = vlcregex_compile(pat, strlen(pat), &err);
+    if (!re) { fprintf(stderr, "Compile error: %s\n", err.message); return 1; }
+    int exitCode = 0, files = 0;
+    for (int i = 1; i < argc; i++) {
+        if (i >= 2 && (strcmp(argv[i], "w") == 0 || strcmp(argv[i], "i") == 0 || strcmp(argv[i], "wi") == 0 || strcmp(argv[i], "iw") == 0) && access(argv[i], F_OK) != 0)
+            continue;
+        files++;
+        FindRec rec;
+        clock_t c_start = clock();
+        int ret = doCountVlcRegex(re, argv[i], &rec);
+        clock_t c_end = clock();
+        if (ret != 0) { exitCode = 1; continue; }
+        double time_taken = (double)(c_end - c_start) / CLOCKS_PER_SEC;
+        printf(bShowItalianMsg ? MSG_REP_TIME_IT    : MSG_REP_TIME_EN,    time_taken);
+        printf(bShowItalianMsg ? MSG_REP_BYTES_IT   : MSG_REP_BYTES_EN,   (unsigned long long)rec.countBytes);
+        printf(bShowItalianMsg ? MSG_REP_ROWS_IT    : MSG_REP_ROWS_EN,    (unsigned long long)rec.countRows);
+        printf(bShowItalianMsg ? MSG_REP_MAXROW_IT  : MSG_REP_MAXROW_EN,  (unsigned long long)rec.maxRowLen);
+        printf(bShowItalianMsg ? MSG_REP_WORDS_IT   : MSG_REP_WORDS_EN,   (unsigned long long)rec.countWords);
+        printf(bShowItalianMsg ? MSG_REP_MAXWLEN_IT : MSG_REP_MAXWLEN_EN, (unsigned long long)rec.maxWordLen);
+        printf(bShowItalianMsg ? MSG_REP_LONGEST_IT : MSG_REP_LONGEST_EN, rec.longestWord);
+    }
+    vlcregex_free(re);
+    if (files == 0) exitCode = 1;
 
     if (bShowHwInfo)
         PrintHardwareInfo(bShowItalianMsg);
 
-    return 0;
+    return exitCode;
 }
