@@ -102,36 +102,31 @@ int doCountVlcRegex(const vlcregex_t *re, const char *filename, FindRec *rec)
         return -1;
     }
 
-    /* Row counting */
+    /* Single-pass word + newline counting via memchr on inter-word gaps */
     uint64_t col = 0;
-    for (uint64_t i = 0; i < rec->countBytes; i++)
-    {
-        if (data[i] == '\n')
-        {
-            rec->countRows++;
-            if (col > rec->maxRowLen) rec->maxRowLen = col;
-            col = 0;
-        }
-        else
-        {
-            col++;
-        }
-    }
-    if (col > 0)
-    {
-        rec->countRows++;
-        if (col > rec->maxRowLen) rec->maxRowLen = col;
-    }
-
     size_t ovector[2] = { (size_t)-1, (size_t)-1 };
     size_t offset = 0;
     while (offset < (size_t)rec->countBytes)
     {
         int rc = vlcregex_exec(re, (const char *)data, (size_t)rec->countBytes, offset, ovector, 2);
+        size_t gap_end = (rc == VLC_MATCH_OK) ? ovector[0] : (size_t)rec->countBytes;
+        size_t p = offset;
+        while (p < gap_end)
+        {
+            const uint8_t *nl = memchr(data + p, '\n', gap_end - p);
+            if (!nl) { col += (uint64_t)(gap_end - p); break; }
+            size_t nl_pos = (size_t)(nl - data);
+            col += (uint64_t)(nl_pos - p);
+            rec->countRows++;
+            if (col > rec->maxRowLen) rec->maxRowLen = col;
+            col = 0;
+            p = nl_pos + 1;
+        }
         if (rc != VLC_MATCH_OK)
             break;
 
         uint64_t wlen = (uint64_t)(ovector[1] - ovector[0]);
+        col += wlen;
         rec->countWords++;
         if (wlen > rec->maxWordLen)
         {
@@ -141,6 +136,11 @@ int doCountVlcRegex(const vlcregex_t *re, const char *filename, FindRec *rec)
             rec->longestWord[copy] = '\0';
         }
         offset = (size_t)ovector[1];
+    }
+    if (col > 0)
+    {
+        rec->countRows++;
+        if (col > rec->maxRowLen) rec->maxRowLen = col;
     }
 
     munmap((void *)data, rec->countBytes);
