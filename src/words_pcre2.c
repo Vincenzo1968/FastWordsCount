@@ -39,10 +39,10 @@
 #include "my_utils.h"
 
 /*
- * NOTE (encoding): like words.c, this program is byte-oriented.
- * The PCRE2 pattern uses Latin-1 byte ranges (65-90, 97-122, 192-214,
- * 217-246, 249-255) and does NOT use PCRE2_UTF | PCRE2_UCP, so UTF-8
- * accented letters (e.g. "è" = 0xC3 0xA8) may be miscounted.
+ * NOTE (encoding): the pattern is compiled with PCRE2_UTF, so its ranges
+ * (65-90, 97-122, 192-214, 217-246, 249-255) are Unicode code points and the
+ * input is read as UTF-8: "è" (0xC3 0xA8) is one letter. This matches
+ * words_vlcRegexLibrary. words.c is still byte-oriented (Latin-1 ranges).
  * "bytes" is the raw file size, not a character count.
  */
 
@@ -114,7 +114,7 @@ int doCountPCRE2(const char *filename, FindRec *rec)
     int errnum;
     PCRE2_SIZE erroff;
     PCRE2_SPTR pat = (PCRE2_SPTR)"[A-Za-z\\xC0-\\xD6\\xD9-\\xF6\\xF9-\\xFF]+";
-    pcre2_code *re = pcre2_compile(pat, PCRE2_ZERO_TERMINATED, 0, &errnum, &erroff, NULL);
+    pcre2_code *re = pcre2_compile(pat, PCRE2_ZERO_TERMINATED, PCRE2_UTF, &errnum, &erroff, NULL);
     if (re == NULL)
     {
         fprintf(stderr, "PCRE2 compile error %d at pattern offset %llu\n",

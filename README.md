@@ -15,7 +15,7 @@ Alongside the main optimized buffered reader (`words`), the project includes two
 * **Hardware & Build Diagnostics (`-w`, `--hardware-info`)**: Displays compiler version, optimization level, C standard, OS/kernel info, CPU model, allowed logical CPUs (via `sched_getaffinity`), RAM statistics, and process peak RSS.
 * **Bilingual Output (`-i`, `--italian-msg`)**: Supports both English (default) and Italian output for reports and hardware diagnostics.
 
-> **Note on Character Encoding:** All implementations are byte-oriented and classify word characters using Latin-1 byte ranges (`[A-Za-z\xC0-\xD6\xD9-\xF6\xF9-\xFF]+`). Multibyte UTF-8 accented letters may therefore be split across bytes.
+> **Note on Character Encoding:** `words_vlcRegexLibrary` and `words_pcre2` (compiled with `PCRE2_UTF`) read the input as UTF-8 and use the pattern `[A-Za-z\xC0-\xD6\xD9-\xF6\xF9-\xFF]+` on Unicode code points, so accented letters count as single characters. `words` is byte-oriented and applies the same ranges to Latin-1 bytes: on UTF-8 files with accented letters its word count can therefore differ from the other two.
 
 ---
 
