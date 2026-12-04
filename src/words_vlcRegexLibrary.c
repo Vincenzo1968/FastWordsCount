@@ -147,7 +147,7 @@ int doCountVlcRegex(const char *filename, FindRec *rec)
         return -1;
     }
 
-    int ovector[2] = { -1, -1 };
+    size_t ovector[2] = { (size_t)-1, (size_t)-1 };
     size_t offset = 0;
     while (offset < (size_t)rec->countBytes)
     {
