@@ -38,20 +38,36 @@ COL_VLCREGEX="words_vlcRegexLibrary"
 
 # Read target directory from CLI argument ($1) or ask interactively
 if [ -n "$1" ]; then
-    TARGET_DIR="$1"
+    ORIG_DIR="$1"
 else
-    read -e -p "Enter the directory path containing .txt files to scan: " TARGET_DIR
+    read -e -p "Enter the directory path containing .txt files to scan: " ORIG_DIR
 fi
 
-TARGET_DIR="${TARGET_DIR/#\~/$HOME}"
-TARGET_DIR="${TARGET_DIR%/}"
+ORIG_DIR="${ORIG_DIR/#\~/$HOME}"
+ORIG_DIR="${ORIG_DIR%/}"
 
-if [ -z "$TARGET_DIR" ] || [ ! -d "$TARGET_DIR" ]; then
-    echo "Error: directory '$TARGET_DIR' does not exist or is not accessible."
+if [ -z "$ORIG_DIR" ] || [ ! -d "$ORIG_DIR" ]; then
+    echo "Error: directory '$ORIG_DIR' does not exist or is not accessible."
     exit 1
 fi
 
+# Crea una directory temporanea in RAM (/dev/shm) e assicurati che venga rimossa all'uscita
+RAM_DIR=$(mktemp -d /dev/shm/fastwordscount_bench.XXXXXX)
+cleanup() {
+    rm -rf "$RAM_DIR"
+}
+trap cleanup EXIT INT TERM
+
+echo "Copying .txt files to RAM disk ($RAM_DIR)..."
+find "$ORIG_DIR" -maxdepth 1 -type f -name "*.txt" -exec cp {} "$RAM_DIR/" \;
+
+TARGET_DIR="$RAM_DIR"
 NUM_FILES=$(find "$TARGET_DIR" -maxdepth 1 -type f -name "*.txt" | wc -l)
+
+if [ "$NUM_FILES" -eq 0 ]; then
+    echo "Error: no .txt files found in '$ORIG_DIR'."
+    exit 1
+fi
 
 measure_ms() {
     local start end
@@ -61,7 +77,10 @@ measure_ms() {
     awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", (e - s) / 1000000 }'
 }
 
-echo "Analyzing $NUM_FILES files ($COL_WORDS vs $COL_VLCREGEX vs words_pcre2)..."
+# Warm-up rapido per portare la CPU a regime (Turbo Boost) e caricare le shared library
+find "$TARGET_DIR" -maxdepth 1 -type f -name "*.txt" -exec "$PROG" {} + > /dev/null 2>&1
+
+echo "Analyzing $NUM_FILES files in RAM ($COL_WORDS vs $COL_VLCREGEX vs words_pcre2)..."
 
 # 1. Sequential mode (1 process per file)
 T_FIND_SEQ=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.txt\" -exec wc -w {} \;")
@@ -87,7 +106,7 @@ TOT_PCRE2=$(find "$TARGET_DIR" -maxdepth 1 -type f -name "*.txt" -exec "$PROG_PC
 
 echo ""
 echo "============================================================================================================"
-printf " WORD COUNT EXECUTION TIME COMPARISON (%d .txt files)\n" "$NUM_FILES"
+printf " WORD COUNT EXECUTION TIME COMPARISON - RAM DISK (%d .txt files)\n" "$NUM_FILES"
 echo "============================================================================================================"
 printf "%-26s | %13s | %17s | %21s | %15s\n" "Mode" "find (wc -w)" "$COL_WORDS" "$COL_VLCREGEX" "words_pcre2"
 echo "---------------------------+---------------+-------------------+-----------------------+-----------------"

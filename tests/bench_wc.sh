@@ -1,5 +1,9 @@
 #!/bin/bash
 
+# Richiedi subito i permessi sudo per evitare che la richiesta password falsi i tempi
+echo "Richiesta privilegi sudo per lo svuotamento della cache del kernel..."
+sudo -v || { echo "Error: sudo privileges required to drop caches."; exit 1; }
+
 # 1. Leggi la cartella da riga di comando ($1) oppure chiedila interattivamente
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(dirname "$SCRIPT_DIR")"
@@ -44,16 +48,23 @@ fi
 
 NUM_FILES=$(find "$TARGET_DIR" -maxdepth 1 -type f -name "*.txt" | wc -l)
 
-# Helper function to measure execution time in milliseconds
+# Funzione per svuotare la Page Cache di Linux
+drop_caches() {
+    sync
+    echo 3 | sudo tee /proc/sys/vm/drop_caches > /dev/null
+}
+
+# Helper function to measure execution time in milliseconds (Cold Cache)
 measure_ms() {
     local start end
+    drop_caches
     start=$(date +%s%N)
     eval "$1" > /dev/null 2>&1
     end=$(date +%s%N)
     awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", (e - s) / 1000000 }'
 }
 
-echo "Analyzing $NUM_FILES files ($COL_WORDS)..."
+echo "Analyzing $NUM_FILES files ($COL_WORDS) [COLD CACHE MODE]..."
 
 # 1. Sequential mode (1 process per file)
 T_FIND_SEQ=$(measure_ms "find \"$TARGET_DIR\" -maxdepth 1 -type f -name \"*.txt\" -exec wc -w {} \;")
@@ -76,7 +87,7 @@ TOT_WORDS_PROG=$(find "$TARGET_DIR" -maxdepth 1 -type f -name "*.txt" -exec "$PR
 # Print summary table
 echo ""
 echo "======================================================================"
-printf " WORD COUNT EXECUTION TIME COMPARISON (%d .txt files)\n" "$NUM_FILES"
+printf " WORD COUNT EXECUTION TIME COMPARISON - COLD CACHE (%d .txt files)\n" "$NUM_FILES"
 echo "======================================================================"
 printf "%-30s | %13s | %19s\n" "Mode" "find (wc -w)" "$COL_WORDS"
 echo "-------------------------------+---------------+---------------------"
