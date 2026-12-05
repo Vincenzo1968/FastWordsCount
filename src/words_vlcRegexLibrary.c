@@ -66,7 +66,11 @@ typedef struct
     char longestWord[1024];
 } FindRec;
 
+#ifdef USE_JIT
 int doCountVlcRegex(const vlcregex_t *re, const char *filename, FindRec *rec)
+#else
+int doCountVlcRegex(const vlc_bytecode_prog_t *prog, const char *filename, FindRec *rec)
+#endif
 {
     memset(rec, 0, sizeof(FindRec));
 
@@ -108,7 +112,11 @@ int doCountVlcRegex(const vlcregex_t *re, const char *filename, FindRec *rec)
     size_t offset = 0;
     while (offset < (size_t)rec->countBytes)
     {
+#ifdef USE_JIT
         int rc = vlcregex_exec(re, (const char *)data, (size_t)rec->countBytes, offset, ovector, 2);
+#else
+        int rc = vlc_vm_exec(prog, data, (size_t)rec->countBytes, offset, ovector, 2);
+#endif
         size_t gap_end = (rc == VLC_MATCH_OK) ? ovector[0] : (size_t)rec->countBytes;
         size_t p = offset;
         while (p < gap_end)
@@ -147,10 +155,6 @@ int doCountVlcRegex(const vlcregex_t *re, const char *filename, FindRec *rec)
     return 0;
 }
 
-// gcc -Wall -W -std=c99 -O3 -I/usr/local/include -L/usr/local/lib my_utils.c words_vlcRegexLibrary.c -o words_vlcRegexLibrary -lvlcregex
-
-// ./words_vlcRegexLibrary ~/AAA_DATA/mio.txt wi
-
 int main(int argc, char *argv[])
 {
     int bShowHwInfo = 0;
@@ -177,8 +181,26 @@ int main(int argc, char *argv[])
 
     const char *pat = "[A-Za-z\\xC0-\\xD6\\xD9-\\xF6\\xF9-\\xFF]+";
     RegexError err;
+
+#ifdef USE_JIT
     vlcregex_t *re = vlcregex_compile(pat, strlen(pat), &err);
     if (!re) { fprintf(stderr, "Compile error: %s\n", err.message); return 1; }
+#else
+    RegexAstResult ast;
+    if (!vlcregex_parse(pat, strlen(pat), &ast, &err))
+    {
+        fprintf(stderr, "Parse error: %s\n", err.message);
+        return 1;
+    }
+    vlc_bytecode_prog_t *prog = vlc_regex_compile_ast(&ast.arena, ast.root, (uint32_t)ast.groupCount);
+    if (!prog || prog->compile_error)
+    {
+        fprintf(stderr, "Bytecode compile error\n");
+        vlcregex_ast_free(&ast);
+        return 1;
+    }
+#endif
+
     int exitCode = 0, files = 0;
     for (int i = 1; i < argc; i++) {
         if (i >= 2 && (strcmp(argv[i], "w") == 0 || strcmp(argv[i], "i") == 0 || strcmp(argv[i], "wi") == 0 || strcmp(argv[i], "iw") == 0) && access(argv[i], F_OK) != 0)
@@ -186,7 +208,11 @@ int main(int argc, char *argv[])
         files++;
         FindRec rec;
         clock_t c_start = clock();
+#ifdef USE_JIT
         int ret = doCountVlcRegex(re, argv[i], &rec);
+#else
+        int ret = doCountVlcRegex(prog, argv[i], &rec);
+#endif
         clock_t c_end = clock();
         if (ret != 0) { exitCode = 1; continue; }
         double time_taken = (double)(c_end - c_start) / CLOCKS_PER_SEC;
@@ -198,7 +224,13 @@ int main(int argc, char *argv[])
         printf(bShowItalianMsg ? MSG_REP_MAXWLEN_IT : MSG_REP_MAXWLEN_EN, (unsigned long long)rec.maxWordLen);
         printf(bShowItalianMsg ? MSG_REP_LONGEST_IT : MSG_REP_LONGEST_EN, rec.longestWord);
     }
+
+#ifdef USE_JIT
     vlcregex_free(re);
+#else
+    vlcregex_ast_free(&ast);
+#endif
+
     if (files == 0) exitCode = 1;
 
     if (bShowHwInfo)

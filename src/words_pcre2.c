@@ -115,9 +115,10 @@ int doCountPCRE2(pcre2_code *re, int use_jit, pcre2_match_data *md, const char *
     PCRE2_SIZE offset = 0;
     while (offset < rec->countBytes)
     {
+        uint32_t mopts = (offset == 0) ? 0 : PCRE2_NO_UTF_CHECK;
         int rc = use_jit
-            ? pcre2_jit_match(re, data, rec->countBytes, offset, 0, md, NULL)
-            : pcre2_match(re, data, rec->countBytes, offset, 0, md, NULL);
+            ? pcre2_jit_match(re, data, rec->countBytes, offset, mopts, md, NULL)
+            : pcre2_match(re, data, rec->countBytes, offset, mopts, md, NULL);
         if (rc < 0)
             break;  /* PCRE2_ERROR_NOMATCH or other: stop */
 
@@ -154,7 +155,11 @@ int main(int argc, char *argv[])
     int errnum; PCRE2_SIZE erroff;
     pcre2_code *re = pcre2_compile((PCRE2_SPTR)"[A-Za-z\\xC0-\\xD6\\xD9-\\xF6\\xF9-\\xFF]+", PCRE2_ZERO_TERMINATED, PCRE2_UTF, &errnum, &erroff, NULL);
     if (!re) return 1;
+    #ifdef USE_JIT
     int use_jit = (pcre2_jit_compile(re, PCRE2_JIT_COMPLETE) == 0);
+#else
+    int use_jit = 0;
+#endif
     pcre2_match_data *md = pcre2_match_data_create_from_pattern(re, NULL);
     if (!md) { pcre2_code_free(re); return 1; }
     int exitCode = 0;
