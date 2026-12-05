@@ -1,126 +1,121 @@
 #!/bin/bash
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE}")" && pwd)"
+# Memory leak and error check using Valgrind for FastWordsCount binaries
+
+if ! command -v valgrind &> /dev/null; then
+    echo "Error: valgrind is not installed. Install it with: sudo apt install valgrind"
+    exit 1
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(dirname "$SCRIPT_DIR")"
 
-if [ -x "$ROOT_DIR/src/words" ]; then
-    PROG="$ROOT_DIR/src/words"
-elif [ -x "/usr/local/bin/words" ]; then
-    PROG="/usr/local/bin/words"
-else
+find_exec() {
+    local name="$1"
+    if [ -x "$ROOT_DIR/src/$name" ]; then
+        echo "$ROOT_DIR/src/$name"
+    elif [ -x "/usr/local/bin/$name" ]; then
+        echo "/usr/local/bin/$name"
+    else
+        echo ""
+    fi
+}
+
+PROG_WORDS=$(find_exec "words")
+if [ -z "$PROG_WORDS" ]; then
     echo "Error: executable 'words' not found in src/ or /usr/local/bin."
     exit 1
 fi
 
-# Gestione cartella campione (argomento $1, prompt interattivo o fallback sul repo)
-TARGET_DIR="$1"
-if [ -z "$TARGET_DIR" ] && [ -t 0 ] && [ -z "$srcdir" ]; then
-    read -e -p "Enter directory with .txt samples (or press Enter to use repository files): " TARGET_DIR
-fi
-
-TARGET_DIR="${TARGET_DIR/#\~/$HOME}"
-TARGET_DIR="${TARGET_DIR%/}"
-
-if [ -n "$TARGET_DIR" ]; then
-    if [ ! -d "$TARGET_DIR" ]; then
-        echo "Error: directory '$TARGET_DIR' does not exist."
-        exit 1
-    fi
-    # Seleziona automaticamente il file .txt non vuoto più piccolo e quello più grande nella cartella
-    SAMPLE_SMALL=$(find "$TARGET_DIR" -maxdepth 1 -type f -name "*.txt" -size +0c -printf "%s %p\n" | sort -n | head -n 1 | cut -d' ' -f2-)
-    SAMPLE_LARGE=$(find "$TARGET_DIR" -maxdepth 1 -type f -name "*.txt" -size +0c -printf "%s %p\n" | sort -nr | head -n 1 | cut -d' ' -f2-)
+# Ask user for directory with sample .txt files, or default to repository root
+if [ -n "$1" ]; then
+    SAMPLE_DIR="$1"
 else
-    # Fallback portabile sui file del repository (ideale per 'make check')
-    SAMPLE_SMALL="$ROOT_DIR/README.md"
-    SAMPLE_LARGE="$ROOT_DIR/COPYING"
+    read -e -p "Enter directory with .txt samples (or press Enter to use repository files): " SAMPLE_DIR
 fi
 
-# Fallback if regexprtrans_01.txt is located inside AAA_TXT
-if [ ! -f "$SAMPLE_SMALL" ]; then
-    SAMPLE_SMALL="$TARGET_DIR/MyGit/AAA_TXT/regexprtrans_01.txt"
+if [ -z "$SAMPLE_DIR" ]; then
+    SAMPLE_DIR="$ROOT_DIR"
+else
+    SAMPLE_DIR="${SAMPLE_DIR/#\~/$HOME}"
+    SAMPLE_DIR="${SAMPLE_DIR%/}"
 fi
 
-# 1. Check prerequisites
-if ! command -v valgrind &> /dev/null; then
-    echo "Error: 'valgrind' is not installed. Install it with: sudo apt install valgrind"
+if [ ! -d "$SAMPLE_DIR" ]; then
+    echo "Error: directory '$SAMPLE_DIR' does not exist."
     exit 1
 fi
 
-if [ ! -x "$PROG" ]; then
-    echo "Error: executable $PROG not found. Please compile it first (recommended with -g)."
+# Find a small file and the largest .txt file in SAMPLE_DIR
+SMALL_FILE=$(find "$SAMPLE_DIR" -maxdepth 1 -type f -name "*.txt" -printf "%s %p\n" 2>/dev/null | sort -n | head -n 1 | cut -d' ' -f2-)
+LARGE_FILE=$(find "$SAMPLE_DIR" -maxdepth 1 -type f -name "*.txt" -printf "%s %p\n" 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2-)
+
+if [ -z "$SMALL_FILE" ] || [ -z "$LARGE_FILE" ]; then
+    echo "Error: no .txt files found in '$SAMPLE_DIR'."
     exit 1
 fi
 
-# Empty temporary file for edge-case testing
-TMP_EMPTY=$(mktemp /tmp/valgrind_empty_XXXXXX.txt)
-trap 'rm -f "$TMP_EMPTY"' EXIT
+EMPTY_FILE=$(mktemp /tmp/fastwordscount_empty.XXXXXX.txt)
+trap 'rm -f "$EMPTY_FILE"' EXIT
 
-FAILED=0
-TOTAL=0
+TOTAL_FAILURES=0
 
-run_valgrind_test() {
+run_vg_test() {
     local desc="$1"
-    shift
-    TOTAL=$((TOTAL + 1))
+    local expected_exit="$2"
+    shift 2
 
-    printf "[TEST %d] %-45s ... " "$TOTAL" "$desc"
-
-    # Run Valgrind with full leak check and origin tracking
-    valgrind \
-        --leak-check=full \
-        --show-leak-kinds=all \
-        --track-origins=yes \
-        --errors-for-leak-kinds=all \
-        --error-exitcode=99 \
-        "$PROG" "$@" > /dev/null 2> /tmp/vg_last_err.log
-
+    printf "%-54s ... " "$desc"
+    valgrind --leak-check=full --show-leak-kinds=all --errors-for-leak-kinds=all --error-exitcode=99 "$@" > /dev/null 2>&1
     local rc=$?
 
     if [ "$rc" -eq 99 ]; then
-        echo "FAILED (Memory leaks or errors detected!)"
-        cat /tmp/vg_last_err.log
-        FAILED=$((FAILED + 1))
+        echo "FAIL (Valgrind detected memory errors or leaks!)"
+        valgrind --leak-check=full --show-leak-kinds=all "$@"
+        TOTAL_FAILURES=$((TOTAL_FAILURES + 1))
+    elif [ "$rc" -ne "$expected_exit" ]; then
+        echo "FAIL (Expected exit code $expected_exit, got $rc)"
+        TOTAL_FAILURES=$((TOTAL_FAILURES + 1))
     else
         echo "PASS (Exit code: $rc)"
     fi
 }
 
-echo "=================================================================="
-echo " VALGRIND MEMORY TEST SUITE FOR $PROG"
-echo "=================================================================="
+echo "=========================================================================="
+echo " VALGRIND MEMORY TEST SUITE FOR $PROG_WORDS"
+echo "=========================================================================="
+run_vg_test "[TEST 1] No arguments (print help)"                     255 "$PROG_WORDS"
+run_vg_test "[TEST 2] Non-existent file"                             1   "$PROG_WORDS" /tmp/non_existent_file_12345.txt
+run_vg_test "[TEST 3] Empty file (0 bytes)"                          0   "$PROG_WORDS" "$EMPTY_FILE"
+run_vg_test "[TEST 4] Small real file ($(basename "$SMALL_FILE"))"   0   "$PROG_WORDS" "$SMALL_FILE"
+run_vg_test "[TEST 5] Large real file ($(basename "$LARGE_FILE"))"   0   "$PROG_WORDS" "$LARGE_FILE"
 
-# Test 1: No arguments (verify clean exit without pending allocations)
-run_valgrind_test "No arguments (print help)"
+for bin in words_pcre2 words_pcre2_JIT words_vlcRegexLibrary words_vlc_JIT; do
+    PROG_BIN=$(find_exec "$bin")
+    if [ -z "$PROG_BIN" ]; then
+        echo ""
+        echo "Skipping $bin (not built/installed)."
+        continue
+    fi
+    echo ""
+    echo "=========================================================================="
+    echo " VALGRIND MEMORY TEST SUITE FOR $PROG_BIN"
+    echo "=========================================================================="
+    run_vg_test "[TEST 1] No arguments (print usage)"                    1 "$PROG_BIN"
+    run_vg_test "[TEST 2] Non-existent file"                             1 "$PROG_BIN" /tmp/non_existent_file_12345.txt
+    run_vg_test "[TEST 3] Empty file (0 bytes)"                          0 "$PROG_BIN" "$EMPTY_FILE"
+    run_vg_test "[TEST 4] Small real file ($(basename "$SMALL_FILE"))"   0 "$PROG_BIN" "$SMALL_FILE"
+    run_vg_test "[TEST 5] Large real file ($(basename "$LARGE_FILE"))"   0 "$PROG_BIN" "$LARGE_FILE"
+done
 
-# Test 2: Non-existent file (verify proper error handling without leaks)
-run_valgrind_test "Non-existent file" "/tmp/non_existent_file_99999.txt"
-
-# Test 3: Empty file (0 bytes)
-run_valgrind_test "Empty file (0 bytes)" "$TMP_EMPTY"
-
-# Test 4: Small/medium real text file
-if [ -f "$SAMPLE_SMALL" ]; then
-    run_valgrind_test "Small real file ($(basename "$SAMPLE_SMALL"))" "$SAMPLE_SMALL"
-else
-    echo "[SKIP] Small sample file not found: $SAMPLE_SMALL"
-fi
-
-# Test 5: Large real text file (> 600 KB)
-if [ -f "$SAMPLE_LARGE" ]; then
-    run_valgrind_test "Large real file ($(basename "$SAMPLE_LARGE"))" "$SAMPLE_LARGE"
-else
-    echo "[SKIP] Large sample file not found: $SAMPLE_LARGE"
-fi
-
-rm -f /tmp/vg_last_err.log
-
-echo "=================================================================="
-if [ "$FAILED" -eq 0 ]; then
-    echo " RESULT: ALL $TOTAL TESTS PASSED WITH ZERO ERRORS OR LEAKS!"
-    echo "=================================================================="
+echo ""
+echo "=========================================================================="
+if [ "$TOTAL_FAILURES" -eq 0 ]; then
+    echo " RESULT: ALL TESTS PASSED WITH ZERO ERRORS OR LEAKS!"
+    echo "=========================================================================="
     exit 0
 else
-    echo " RESULT: $FAILED OUT OF $TOTAL TESTS FAILED!"
-    echo "=================================================================="
+    echo " RESULT: $TOTAL_FAILURES TEST(S) FAILED!"
+    echo "=========================================================================="
     exit 1
 fi
