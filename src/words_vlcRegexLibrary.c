@@ -33,7 +33,7 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include <sys/mman.h>
-#include <vlcregex.h>
+#include <vlcregex/vlcregex.h>
 
 #include "my_utils.h"
 
