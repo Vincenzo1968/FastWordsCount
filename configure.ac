@@ -5,6 +5,7 @@ AM_INIT_AUTOMAKE([-Wall -Werror foreign])
 
 : ${CFLAGS="-O3"}
 AC_PROG_CC
+PKG_PROG_PKG_CONFIG
 
 # Aggiunge /usr/local ai percorsi di ricerca standard su Linux
 CPPFLAGS="$CPPFLAGS -I/usr/local/include"
@@ -22,10 +23,10 @@ AC_CHECK_LIB([vlcOptionParser], [vlcopt_InitParser], [], [
 AC_CHECK_LIB([pcre2-8], [pcre2_compile_8], [have_pcre2=yes], [have_pcre2=no])
 AM_CONDITIONAL([BUILD_PCRE2], [test "x$have_pcre2" = "xyes"])
 
-AC_CHECK_HEADERS([vlcregex/vlcregex.h], [have_vlcregex_h=yes], [have_vlcregex_h=no])
-AC_CHECK_LIB([vlcregex], [vlcregex_parse],
-             [have_vlcregex=$have_vlcregex_h],
-             [have_vlcregex=no])
+PKG_CHECK_MODULES([VLCREGEX], [vlcregex], [have_vlcregex=yes], [
+    AC_CHECK_HEADERS([vlcregex/vlcregex.h], [have_vlcregex_h=yes], [have_vlcregex_h=no])
+    AC_CHECK_LIB([vlcregex], [vlcregex_parse], [have_vlcregex=$have_vlcregex_h; VLCREGEX_LIBS="-lvlcregex"], [have_vlcregex=no])
+])
 AM_CONDITIONAL([BUILD_VLCREGEX], [test "x$have_vlcregex" = "xyes"])
 
 AC_CONFIG_HEADERS([config.h])
