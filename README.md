@@ -39,7 +39,7 @@ Alongside the main optimized buffered reader (`words`), the project includes fou
   * [vlcOptionParser](https://github.com) (`-lvlcOptionParser`)
 * **Optional** (automatically detected by `./configure`):
   * **PCRE2** (`libpcre2-8-dev` / `-lpcre2-8`) — enables building `words_pcre2` and `words_pcre2_JIT`
-  * **[vlcRegexLibrary](https://github.com)** (`-lvlcregex`) — enables building `words_vlcRegexLibrary` and `words_vlc_JIT`
+  * **[vlcRegexLibrary](https://github.com)** (`-lvlcregex`, single public header `<vlcregex.h>`) — enables building `words_vlcRegexLibrary` and `words_vlc_JIT`
 
 ---
 

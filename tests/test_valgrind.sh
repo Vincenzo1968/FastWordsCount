@@ -28,10 +28,16 @@ if [ -z "$PROG_WORDS" ]; then
 fi
 
 # Ask user for directory with sample .txt files, or default to repository root
+# Under "make check" (MAKELEVEL set) or with no terminal we never prompt:
+# with no samples the test is skipped (exit 77 = SKIP for automake).
+INTERACTIVE=0
 if [ -n "$1" ]; then
     SAMPLE_DIR="$1"
-else
+elif [ -z "$MAKELEVEL" ] && [ -t 0 ]; then
+    INTERACTIVE=1
     read -e -p "Enter directory with .txt samples (or press Enter to use repository files): " SAMPLE_DIR
+else
+    SAMPLE_DIR=""
 fi
 
 if [ -z "$SAMPLE_DIR" ]; then
@@ -51,6 +57,10 @@ SMALL_FILE=$(find "$SAMPLE_DIR" -maxdepth 1 -type f -name "*.txt" -printf "%s %p
 LARGE_FILE=$(find "$SAMPLE_DIR" -maxdepth 1 -type f -name "*.txt" -printf "%s %p\n" 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2-)
 
 if [ -z "$SMALL_FILE" ] || [ -z "$LARGE_FILE" ]; then
+    if [ -z "$1" ] && [ "$INTERACTIVE" -eq 0 ]; then
+        echo "SKIP: no .txt samples in '$SAMPLE_DIR' (run: tests/test_valgrind.sh <dir with .txt files>)."
+        exit 77
+    fi
     echo "Error: no .txt files found in '$SAMPLE_DIR'."
     exit 1
 fi

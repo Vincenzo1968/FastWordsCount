@@ -33,9 +33,7 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include <sys/mman.h>
-#include <vlc_regex_parser.h>
-#include <vlc_regex_compile.h>
-#include <vlc_regex_vm.h>
+#include <vlcregex.h>
 
 #include "my_utils.h"
 
