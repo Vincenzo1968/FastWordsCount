@@ -15,19 +15,27 @@ jobs:
       - name: Checkout FastWordsCount
         uses: actions/checkout@v5
 
+      - name: Checkout vlcOptionParser
+        uses: actions/checkout@v5
+        with:
+          repository: Vincenzo1968/vlcOptionParser
+          path: deps/vlcOptionParser
+
+      - name: Checkout vlcRegexLibrary
+        uses: actions/checkout@v5
+        with:
+          repository: Vincenzo1968/vlcRegexLibrary
+          path: deps/vlcRegexLibrary
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential autoconf automake libtool flex bison libpcre2-dev curl
+          sudo apt-get install -y build-essential autoconf automake libtool flex bison libpcre2-dev
 
-      - name: Build and install vlcOptionParser and vlcRegexLibrary
+      - name: Build and install dependencies
         run: |
-          mkdir -p /tmp/deps && cd /tmp/deps
-          curl -sL https://github.com | tar xz
-          cd vlcOptionParser-1.0.1 && autoreconf -fi && ./configure && make -j$(nproc) && sudo make install
-          cd /tmp/deps
-          curl -sL https://github.com | tar xz
-          cd vlcRegexLibrary-1.0.1 && autoreconf -fi && ./configure && make -j$(nproc) && sudo make install
+          cd deps/vlcOptionParser && autoreconf -fi && ./configure && make -j$(nproc) && sudo make install
+          cd ../../deps/vlcRegexLibrary && autoreconf -fi && ./configure && make -j$(nproc) && sudo make install
           sudo ldconfig
 
       - name: Configure, Build and Test FastWordsCount
