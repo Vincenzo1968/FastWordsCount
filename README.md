@@ -1,5 +1,6 @@
 # FastWordsCount
 
+[![Build and Test](https://github.com/Vincenzo1968/FastWordsCount/actions/workflows/ci.yml/badge.svg)](https://github.com/Vincenzo1968/FastWordsCount/actions/workflows/ci.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://gnu.org)
 [![Language: C99](https://img.shields.io/badge/Language-C99-00599C.svg?logo=c&logoColor=white)](https://wikipedia.org)
 [![Platform: Linux](https://img.shields.io/badge/Platform-Linux-lightgrey.svg)](#building-and-installing)

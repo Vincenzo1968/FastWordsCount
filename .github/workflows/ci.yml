@@ -1,0 +1,41 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-linux:
+    name: Ubuntu (Linux)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout FastWordsCount
+        uses: actions/checkout@v5
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential autoconf automake libtool flex bison libpcre2-dev
+
+      - name: Build and install vlcOptionParser and vlcRegexLibrary
+        run: |
+          git clone --depth 1 https://github.com /tmp/vlcOptionParser
+          cd /tmp/vlcOptionParser && autoreconf -fi && ./configure && make -j$(nproc) && sudo make install
+          git clone --depth 1 https://github.com /tmp/vlcRegexLibrary
+          cd /tmp/vlcRegexLibrary && autoreconf -fi && ./configure && make -j$(nproc) && sudo make install
+          sudo ldconfig
+
+      - name: Configure, Build and Test FastWordsCount
+        run: |
+          autoreconf -fi
+          ./configure
+          make -j$(nproc)
+          ./src/words -v
+          ./src/words README.md
+          ./src/words_pcre2 README.md
+          ./src/words_pcre2_JIT README.md
+          ./src/words_vlcRegexLibrary README.md
+          ./src/words_vlc_JIT README.md
