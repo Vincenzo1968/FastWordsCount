@@ -1,8 +1,14 @@
 # FastWordsCount
 
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://gnu.org)
+[![Language: C99](https://img.shields.io/badge/Language-C99-00599C.svg?logo=c&logoColor=white)](https://wikipedia.org)
+[![Platform: Linux](https://img.shields.io/badge/Platform-Linux-lightgrey.svg)](#building-and-installing)
+[![Dependencies: vlcOptionParser | PCRE2 | vlcRegexLibrary](https://img.shields.io/badge/Dependencies-vlcOptionParser%20%7C%20PCRE2%20%7C%20vlcRegexLibrary-orange.svg)](#dependencies)
+[![Release](https://img.shields.io/github/v/release/Vincenzo1968/FastWordsCount?color=brightgreen)](https://github.com/Vincenzo1968/FastWordsCount/releases)
+
 **FastWordsCount** is a high-performance command-line utility written in C for counting bytes, lines, longest line length, words, and longest word length in text files.
 
-Alongside the main optimized buffered reader (`words`), the project includes four regex-based comparison implementations built on **PCRE2** (`words_pcre2`, `words_pcre2_JIT`) and **[vlcRegexLibrary](https://github.com)** (`words_vlcRegexLibrary`, `words_vlc_JIT`), plus a benchmark suite comparing all of them against GNU `wc -w`.
+Alongside the main optimized buffered reader (`words`), the project includes four regex-based comparison implementations built on **PCRE2** (`words_pcre2`, `words_pcre2_JIT`) and **[vlcRegexLibrary](https://github.com/Vincenzo1968/vlcRegexLibrary)** (`words_vlcRegexLibrary`, `words_vlc_JIT`), plus a benchmark suite comparing all of them against GNU `wc -w`.
 
 ---
 
@@ -36,10 +42,10 @@ Alongside the main optimized buffered reader (`words`), the project includes fou
 
 * **Required**:
   * C compiler (`gcc` or `clang`) and GNU Autotools (`autoconf`, `automake`)
-  * [vlcOptionParser](https://github.com) (`-lvlcOptionParser`)
+  * [vlcOptionParser](https://github.com/Vincenzo1968/vlcOptionParser) (`-lvlcOptionParser`)
 * **Optional** (automatically detected by `./configure`):
   * **PCRE2** (`libpcre2-8-dev` / `-lpcre2-8`) — enables building `words_pcre2` and `words_pcre2_JIT`
-  * **[vlcRegexLibrary](https://github.com)** (`-lvlcregex`, single public header `<vlcregex/vlcregex.h>`) — enables building `words_vlcRegexLibrary` and `words_vlc_JIT`
+  * **[vlcRegexLibrary](https://github.com/Vincenzo1968/vlcRegexLibrary)** (`-lvlcregex`, single public header `<vlcregex/vlcregex.h>`) — enables building `words_vlcRegexLibrary` and `words_vlc_JIT`
 
 ---
 
