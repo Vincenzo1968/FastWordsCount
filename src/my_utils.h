@@ -18,15 +18,17 @@
    along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef	MYUTILS_H
-#define	MYUTILS_H
+#ifndef MYUTILS_H
+#define MYUTILS_H
 
 #ifdef __cplusplus
-#  define BEGIN_C_DECLS extern "C" {
-#  define END_C_DECLS   }
+#define BEGIN_C_DECLS \
+	extern "C"        \
+	{
+#define END_C_DECLS }
 #else /* !__cplusplus */
-#  define BEGIN_C_DECLS
-#  define END_C_DECLS
+#define BEGIN_C_DECLS
+#define END_C_DECLS
 #endif /* __cplusplus */
 
 #ifndef MAX_STRLEN

@@ -48,95 +48,95 @@
 
 typedef struct
 {
-    uint64_t countBytes, countRows, maxRowLen, countWords, maxWordLen;
-    char longestWord[1024];
+	uint64_t countBytes, countRows, maxRowLen, countWords, maxWordLen;
+	char longestWord[1024];
 } FindRec;
 
 int doCountPCRE2(pcre2_code *re, int use_jit, pcre2_match_data *md, const char *filename, FindRec *rec)
 {
-    memset(rec, 0, sizeof(FindRec));
+	memset(rec, 0, sizeof(FindRec));
 
-    int fd = open(filename, O_RDONLY);
-    if (fd < 0)
-    {
-        fprintf(stderr, "Error opening file %s.\n", filename);
-        return -1;
-    }
+	int fd = open(filename, O_RDONLY);
+	if (fd < 0)
+	{
+		fprintf(stderr, "Error opening file %s.\n", filename);
+		return -1;
+	}
 
-    struct stat st;
-    if (fstat(fd, &st) < 0)
-    {
-        perror("fstat");
-        close(fd);
-        return -1;
-    }
+	struct stat st;
+	if (fstat(fd, &st) < 0)
+	{
+		perror("fstat");
+		close(fd);
+		return -1;
+	}
 
-    if (st.st_size <= 0)
-    {
-        close(fd);
-        return 0;
-    }
+	if (st.st_size <= 0)
+	{
+		close(fd);
+		return 0;
+	}
 
-    rec->countBytes = (uint64_t)st.st_size;
+	rec->countBytes = (uint64_t)st.st_size;
 
-    const uint8_t *data = mmap(NULL, rec->countBytes, PROT_READ, MAP_PRIVATE, fd, 0);
-    close(fd);
-    if (data == MAP_FAILED)
-    {
-        perror("mmap");
-        rec->countBytes = 0;
-        return -1;
-    }
+	const uint8_t *data = mmap(NULL, rec->countBytes, PROT_READ, MAP_PRIVATE, fd, 0);
+	close(fd);
+	if (data == MAP_FAILED)
+	{
+		perror("mmap");
+		rec->countBytes = 0;
+		return -1;
+	}
 
-    /* Row counting */
-    uint64_t col = 0;
-    for (uint64_t i = 0; i < rec->countBytes; i++)
-    {
-        if (data[i] == '\n')
-        {
-            rec->countRows++;
-            if (col > rec->maxRowLen) rec->maxRowLen = col;
-            col = 0;
-        }
-        else
-        {
-            col++;
-        }
-    }
-    /* Flush last row (file without trailing newline) */
-    if (col > 0)
-    {
-        rec->countRows++;
-        if (col > rec->maxRowLen) rec->maxRowLen = col;
-    }
+	/* Row counting */
+	uint64_t col = 0;
+	for (uint64_t i = 0; i < rec->countBytes; i++)
+	{
+		if (data[i] == '\n')
+		{
+			rec->countRows++;
+			if (col > rec->maxRowLen)
+				rec->maxRowLen = col;
+			col = 0;
+		}
+		else
+		{
+			col++;
+		}
+	}
+	/* Flush last row (file without trailing newline) */
+	if (col > 0)
+	{
+		rec->countRows++;
+		if (col > rec->maxRowLen)
+			rec->maxRowLen = col;
+	}
 
+	PCRE2_SIZE offset = 0;
+	while (offset < rec->countBytes)
+	{
+		uint32_t mopts = (offset == 0) ? 0 : PCRE2_NO_UTF_CHECK;
+		int rc = use_jit
+					 ? pcre2_jit_match(re, data, rec->countBytes, offset, mopts, md, NULL)
+					 : pcre2_match(re, data, rec->countBytes, offset, mopts, md, NULL);
+		if (rc < 0)
+			break; /* PCRE2_ERROR_NOMATCH or other: stop */
 
+		PCRE2_SIZE *ov = pcre2_get_ovector_pointer(md);
+		uint64_t wlen = (uint64_t)(ov[1] - ov[0]);
+		rec->countWords++;
+		if (wlen > rec->maxWordLen)
+		{
+			rec->maxWordLen = wlen;
+			size_t copy = wlen < 1023 ? (size_t)wlen : 1023;
+			memcpy(rec->longestWord, data + ov[0], copy);
+			rec->longestWord[copy] = '\0';
+		}
+		offset = ov[1];
+	}
 
-    PCRE2_SIZE offset = 0;
-    while (offset < rec->countBytes)
-    {
-        uint32_t mopts = (offset == 0) ? 0 : PCRE2_NO_UTF_CHECK;
-        int rc = use_jit
-            ? pcre2_jit_match(re, data, rec->countBytes, offset, mopts, md, NULL)
-            : pcre2_match(re, data, rec->countBytes, offset, mopts, md, NULL);
-        if (rc < 0)
-            break;  /* PCRE2_ERROR_NOMATCH or other: stop */
-
-        PCRE2_SIZE *ov = pcre2_get_ovector_pointer(md);
-        uint64_t wlen = (uint64_t)(ov[1] - ov[0]);
-        rec->countWords++;
-        if (wlen > rec->maxWordLen)
-        {
-            rec->maxWordLen = wlen;
-            size_t copy = wlen < 1023 ? (size_t)wlen : 1023;
-            memcpy(rec->longestWord, data + ov[0], copy);
-            rec->longestWord[copy] = '\0';
-        }
-        offset = ov[1];
-    }
-
-    munmap((void *)data, rec->countBytes);
-    return 0;
+	munmap((void *)data, rec->countBytes);
+	return 0;
 }
 
 // gcc -Wall -W -std=c99 -O3 my_utils.c words_pcre2.c -o words_pcre2 -lpcre2-8
@@ -145,44 +145,57 @@ int doCountPCRE2(pcre2_code *re, int use_jit, pcre2_match_data *md, const char *
 int main(int argc, char *argv[])
 {
 	int32_t bShowItalianMsg = 0;
-	
-    if (argc < 2)
-    {
-        fprintf(stderr, "Usage: %s InputFileName [w]\nThe optional 'w' flag, if specified, prints information about the PC's hardware configuration.\n", argv[0]);
-        return 1;
-    }
 
-    int errnum; PCRE2_SIZE erroff;
-    pcre2_code *re = pcre2_compile((PCRE2_SPTR)"[A-Za-z\\xC0-\\xD6\\xD9-\\xF6\\xF9-\\xFF]+", PCRE2_ZERO_TERMINATED, PCRE2_UTF, &errnum, &erroff, NULL);
-    if (!re) return 1;
-    #ifdef USE_JIT
-    int use_jit = (pcre2_jit_compile(re, PCRE2_JIT_COMPLETE) == 0);
+	if (argc < 2)
+	{
+		fprintf(stderr, "Usage: %s InputFileName [w]\nThe optional 'w' flag, if specified, prints information about the PC's hardware configuration.\n", argv[0]);
+		return 1;
+	}
+
+	int errnum;
+	PCRE2_SIZE erroff;
+	pcre2_code *re = pcre2_compile((PCRE2_SPTR) "[A-Za-z\\xC0-\\xD6\\xD9-\\xF6\\xF9-\\xFF]+", PCRE2_ZERO_TERMINATED, PCRE2_UTF, &errnum, &erroff, NULL);
+	if (!re)
+		return 1;
+#ifdef USE_JIT
+	int use_jit = (pcre2_jit_compile(re, PCRE2_JIT_COMPLETE) == 0);
 #else
-    int use_jit = 0;
+	int use_jit = 0;
 #endif
-    pcre2_match_data *md = pcre2_match_data_create_from_pattern(re, NULL);
-    if (!md) { pcre2_code_free(re); return 1; }
-    int exitCode = 0;
-    for (int i = 1; i < argc; i++) {
-        if (i >= 2 && strcmp(argv[i], "w") == 0 && access(argv[i], F_OK) != 0) continue;
-        FindRec rec;
-        clock_t c_start = clock();
-        int ret = doCountPCRE2(re, use_jit, md, argv[i], &rec);
-        clock_t c_end = clock();
-        if (ret != 0) { exitCode = 1; continue; }
-        double time_taken = (double)(c_end - c_start) / CLOCKS_PER_SEC;
-        printf("Time taken -> %5.5f seconds\n\n\n", time_taken);
-        printf("bytes        : %llu\n", (unsigned long long)rec.countBytes);
-        printf("rows         : %llu\n", (unsigned long long)rec.countRows);
-        printf("longest row  : %llu\n", (unsigned long long)rec.maxRowLen);
-        printf("words        : %llu\n\n", (unsigned long long)rec.countWords);
-        printf("longest word is long %llu characters\n\n", (unsigned long long)rec.maxWordLen);
-        printf("one of the longest words: \"%s\".\n", rec.longestWord);
-    }
-    pcre2_match_data_free(md); pcre2_code_free(re);
-    
-    if ( argc >= 3 && 'w' == argv[2][0] && '\0' == argv[2][1] )
-        PrintHardwareInfo(bShowItalianMsg);
+	pcre2_match_data *md = pcre2_match_data_create_from_pattern(re, NULL);
+	if (!md)
+	{
+		pcre2_code_free(re);
+		return 1;
+	}
+	int exitCode = 0;
+	for (int i = 1; i < argc; i++)
+	{
+		if (i >= 2 && strcmp(argv[i], "w") == 0 && access(argv[i], F_OK) != 0)
+			continue;
+		FindRec rec;
+		clock_t c_start = clock();
+		int ret = doCountPCRE2(re, use_jit, md, argv[i], &rec);
+		clock_t c_end = clock();
+		if (ret != 0)
+		{
+			exitCode = 1;
+			continue;
+		}
+		double time_taken = (double)(c_end - c_start) / CLOCKS_PER_SEC;
+		printf("Time taken -> %5.5f seconds\n\n\n", time_taken);
+		printf("bytes        : %llu\n", (unsigned long long)rec.countBytes);
+		printf("rows         : %llu\n", (unsigned long long)rec.countRows);
+		printf("longest row  : %llu\n", (unsigned long long)rec.maxRowLen);
+		printf("words        : %llu\n\n", (unsigned long long)rec.countWords);
+		printf("longest word is long %llu characters\n\n", (unsigned long long)rec.maxWordLen);
+		printf("one of the longest words: \"%s\".\n", rec.longestWord);
+	}
+	pcre2_match_data_free(md);
+	pcre2_code_free(re);
 
-    return exitCode;
+	if (argc >= 3 && 'w' == argv[2][0] && '\0' == argv[2][1])
+		PrintHardwareInfo(bShowItalianMsg);
+
+	return exitCode;
 }
